@@ -252,7 +252,7 @@ describe("StreamingPlayer controls, seeking, quality, and remote shortcuts", () 
     assert.equal(player.isOpen, false);
   });
 
-  it("handles Back key by closing open drawer first, then exiting player", async () => {
+  it("handles Back key step-by-step: closes drawer -> hides HUD -> exits player", async () => {
     let closed = false;
     const { player, nav } = createPlayer(() => {
       closed = true;
@@ -273,14 +273,22 @@ describe("StreamingPlayer controls, seeking, quality, and remote shortcuts", () 
 
     player.openDrawer("quality");
     assert.equal(player.activeDrawer, "quality");
+    assert.equal(player.hudVisible, true);
 
-    // First Back closes the drawer only
+    // 1st Back closes the drawer only (HUD stays visible)
     nav.handler({ key: "Escape", keyCode: 10009, preventDefault() {} });
     assert.equal(player.activeDrawer, null);
+    assert.equal(player.hudVisible, true);
     assert.equal(player.isOpen, true);
     assert.equal(closed, false);
 
-    // Second Back exits the player
+    // 2nd Back hides HUD and leaves clean full-screen video
+    nav.handler({ key: "Escape", keyCode: 10009, preventDefault() {} });
+    assert.equal(player.hudVisible, false);
+    assert.equal(player.isOpen, true);
+    assert.equal(closed, false);
+
+    // 3rd Back (on clean video) exits the player
     nav.handler({ key: "Escape", keyCode: 10009, preventDefault() {} });
     assert.equal(player.isOpen, false);
     assert.equal(closed, true);

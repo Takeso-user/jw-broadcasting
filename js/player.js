@@ -558,8 +558,10 @@ export class StreamingPlayer {
     }
   }
 
-  hideHud() {
-    if (this.video.paused || this.activeDrawer || !this.errorBox.hidden) return;
+  hideHud({ force = false } = {}) {
+    if (!force && this.video.paused) return;
+    if (this.activeDrawer || !this.errorBox.hidden) return;
+    clearTimeout(this.hudTimer);
     this.hudVisible = false;
     this.hud.classList.add("is-hidden");
   }
@@ -799,11 +801,13 @@ export class StreamingPlayer {
     const key = event.key;
     const code = event.keyCode;
 
-    // Back key
+    // Back key: 1) close open drawer -> 2) hide HUD to clean video -> 3) exit player
     if (code === 10009 || key === "Escape" || key === "Backspace" || key === "XF86Back") {
       event.preventDefault();
       if (this.activeDrawer) {
         this.closeDrawer();
+      } else if (this.hudVisible && this.errorBox.hidden) {
+        this.hideHud({ force: true });
       } else {
         this.close();
       }
