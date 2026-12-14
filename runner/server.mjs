@@ -185,7 +185,7 @@ function startListening(server, port) {
   });
 
   server.listen(port, HOST, () => {
-    console.log(`51" Smart TV Emulator (Видеотека) running at http://${HOST}:${port}/emulator`);
+    console.log(`51" Smart TV Emulator (JW Video) running at http://${HOST}:${port}/emulator`);
     console.log(`Raw Tizen TV app available at                http://${HOST}:${port}/index.html`);
   });
 }

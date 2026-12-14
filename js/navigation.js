@@ -74,7 +74,11 @@ export class TVNavigation {
 
   focus(el, { scroll = true } = {}) {
     if (!el) return false;
+    if (this.currentFocused && this.currentFocused !== el) {
+      this.currentFocused.classList?.remove("is-tv-focused");
+    }
     this.currentFocused = el;
+    el.classList?.add("is-tv-focused");
     el.focus({ preventScroll: true });
     if (scroll) {
       this._scrollIntoViewSmooth(el);
@@ -93,7 +97,11 @@ export class TVNavigation {
   _handleFocusIn(event) {
     const target = event.target;
     if (target?.matches?.(FOCUSABLE_SELECTOR)) {
+      if (this.currentFocused && this.currentFocused !== target) {
+        this.currentFocused.classList?.remove("is-tv-focused");
+      }
       this.currentFocused = target;
+      target.classList?.add("is-tv-focused");
     }
   }
 
@@ -165,7 +173,10 @@ export class TVNavigation {
 
     // Enter / OK
     if (key === "Enter" || key === " ") {
-      const active = document.activeElement;
+      const active =
+        document.activeElement?.matches?.(FOCUSABLE_SELECTOR)
+          ? document.activeElement
+          : this.currentFocused;
       if (active && active.matches?.(FOCUSABLE_SELECTOR)) {
         event.preventDefault();
         active.click();

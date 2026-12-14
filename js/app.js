@@ -72,7 +72,7 @@ class JWVideoTVApp {
     this._bindModal();
     this._updateQualityButton();
 
-    this._renderLoading("Подключение к видеотеке…");
+    this._renderLoading("Подключение к JW Video…");
 
     // Load languages in parallel with home catalog
     const langsPromise = fetchLanguages(this.langCode)
@@ -128,8 +128,8 @@ class JWVideoTVApp {
 
   _getCurrentLanguageName() {
     const found = this.languages.find((l) => l.code === this.langCode);
-    if (found) return found.vernacular || found.name || this.langCode;
-    return this.langCode === "U" ? "Русский" : this.langCode;
+    const raw = found ? found.vernacular || found.name || this.langCode : this.langCode === "U" ? "Русский" : this.langCode;
+    return raw ? raw.charAt(0).toUpperCase() + raw.slice(1) : raw;
   }
 
   _updateLangButton() {
@@ -309,7 +309,7 @@ class JWVideoTVApp {
       this._restoreOrFocus(view, restore);
     } catch (err) {
       if (token !== this.renderToken) return;
-      this._renderError(err.message || "Не удалось подключиться к серверу видеотеки", () => {
+      this._renderError(err.message || "Не удалось подключиться к серверу JW Video", () => {
         clearApiCache();
         this._renderHome(view);
       });
@@ -821,7 +821,7 @@ class JWVideoTVApp {
   async openLanguageModal() {
     this.lastFocusBeforeModal = document.activeElement;
     this.activeModal = "language";
-    this.modalTitle.textContent = "Выбор языка видеотеки";
+    this.modalTitle.textContent = "Выбор языка";
     this.modalSearchWrap.hidden = false;
     this.modalSearchInput.value = "";
     this.modalList.innerHTML = `<div class="modal-loading">Загрузка языков…</div>`;

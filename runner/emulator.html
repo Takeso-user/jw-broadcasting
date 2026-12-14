@@ -3,7 +3,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>51" Smart TV Emulator — Видеотека</title>
+    <title>51" Smart TV Emulator — JW Video</title>
     <style>
       :root {
         color-scheme: dark;
@@ -413,7 +413,7 @@
     <div class="shell">
       <header class="toolbar">
         <div class="toolbar-left">
-          <span class="badge"><span class="badge-dot"></span>51" Smart TV · Видеотека</span>
+          <span class="badge"><span class="badge-dot"></span>51" Smart TV · JW Video</span>
           <span class="specs" id="tv-specs">51" (129.5 cm) · 16:9 · 1920×1080 FHD · ~43.2 PPI · Tizen TV</span>
         </div>
         <div class="toolbar-right">
@@ -436,7 +436,7 @@
                   id="tv-frame"
                   class="tv-iframe"
                   src="/index.html?tizenShim=1"
-                  title="Видеотека Smart TV"
+                  title="JW Video Smart TV"
                   allow="autoplay; fullscreen"
                 ></iframe>
                 <div id="safe-area" class="safe-area"></div>
@@ -582,11 +582,13 @@
       });
 
       document.querySelectorAll(".r-btn").forEach((btn) => {
+        btn.addEventListener("mousedown", (e) => e.preventDefault());
         btn.addEventListener("click", () => {
           if (btn.dataset.action === "reload") {
             reloadApp();
             return;
           }
+          tvFrame.focus();
           sendRemoteKey(
             btn.dataset.key,
             btn.dataset.code,

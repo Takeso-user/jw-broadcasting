@@ -87,17 +87,18 @@ describe("runner/server.mjs HTTP handler", () => {
 });
 
 describe("App invariants: neutral branding, streaming-only, Tizen config", () => {
-  it("contains no trademarked JW square badge or JW branding in UI/assets/config", () => {
+  it("uses neutral play-triangle icon without trademarked blue square badge and sets JW Video title", () => {
     const indexHtml = fs.readFileSync(path.join(ROOT, "index.html"), "utf8");
     const iconSvg = fs.readFileSync(path.join(ROOT, "assets/icon.svg"), "utf8");
     const configXml = fs.readFileSync(path.join(ROOT, "config.xml"), "utf8");
     const emulatorHtml = fs.readFileSync(path.join(ROOT, "runner/emulator.html"), "utf8");
 
-    assert.equal(/\bJW\b/i.test(indexHtml), false, "index.html must not contain JW branding");
-    assert.equal(/\bJW\b/i.test(iconSvg), false, "assets/icon.svg must not contain JW logo text");
-    assert.equal(/\bJW\b/i.test(configXml), false, "config.xml must use neutral app name/id");
-    assert.equal(/\bJW\b/i.test(emulatorHtml), false, "emulator.html must use neutral title");
+    assert.ok(indexHtml.includes("JW Video"), "index.html should display JW Video title");
+    assert.ok(configXml.includes("<name>JW Video</name>"), "config.xml should name the app JW Video");
+    assert.ok(emulatorHtml.includes("JW Video"), "emulator.html should display JW Video");
+    assert.equal(/\bJW\b/i.test(iconSvg), false, "assets/icon.svg must stay a neutral icon without JW text");
     assert.equal(iconSvg.includes("#4a6da7"), false, "icon.svg must not use trademarked blue square");
+    assert.equal(indexHtml.includes("brand-badge"), false, "index.html must use neutral brand-mark, not square badge");
   });
 
   it("is strictly streaming-only with no download actions in player or app UI", () => {

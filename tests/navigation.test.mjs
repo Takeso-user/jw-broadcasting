@@ -4,6 +4,7 @@ import assert from "node:assert/strict";
 import { TVNavigation } from "../js/navigation.js";
 
 function createFakeElement(id, rect, { rail = null, tagName = "BUTTON" } = {}) {
+  const classes = new Set();
   const el = {
     id,
     tagName,
@@ -12,6 +13,11 @@ function createFakeElement(id, rect, { rail = null, tagName = "BUTTON" } = {}) {
     clicked: false,
     _rect: rect,
     _rail: rail,
+    classList: {
+      add: (c) => classes.add(c),
+      remove: (c) => classes.delete(c),
+      contains: (c) => classes.has(c),
+    },
     getBoundingClientRect() {
       return this._rect;
     },
@@ -102,6 +108,8 @@ describe("TVNavigation (remote control & spatial focus)", () => {
 
     nav.move("ArrowRight");
     assert.equal(globalThis.document.activeElement.id, "tr");
+    assert.equal(tr.classList.contains("is-tv-focused"), true);
+    assert.equal(tl.classList.contains("is-tv-focused"), false);
 
     nav.move("ArrowDown");
     assert.equal(globalThis.document.activeElement.id, "br");
