@@ -19,6 +19,27 @@ export const APP_PRODUCTION_ENTRIES = [
   "assets",
 ];
 
+export function loadEnvFile(envPath = path.join(ROOT_DIR, ".env")) {
+  if (!fs.existsSync(envPath)) return {};
+  const loaded = {};
+  const lines = fs.readFileSync(envPath, "utf8").split(/\r?\n/);
+  for (const raw of lines) {
+    const line = raw.trim();
+    if (!line || line.startsWith("#")) continue;
+    const eq = line.indexOf("=");
+    if (eq === -1) continue;
+    const key = line.slice(0, eq).trim();
+    const val = line.slice(eq + 1).trim().replace(/^["']|["']$/g, "");
+    if (key) {
+      loaded[key] = val;
+      if (!(key in process.env)) {
+        process.env[key] = val;
+      }
+    }
+  }
+  return loaded;
+}
+
 export function loadLocalConfig() {
   const localPath = path.join(__dirname, "config.local.json");
   if (!fs.existsSync(localPath)) return {};
@@ -117,6 +138,36 @@ export function readJpegDimensions(filePath) {
   return null;
 }
 
+export function bundleForTizenTv(rootDir, stageDir) {
+  const order = ["api.js", "navigation.js", "player.js", "app.js"];
+  const parts = [];
+
+  for (const file of order) {
+    const srcPath = path.join(rootDir, "js", file);
+    let code = fs.readFileSync(srcPath, "utf8");
+    // Strip ES module import blocks and `export ` keywords so the bundle runs
+    // as a classic script over Tizen's `file://` origin without CORS errors.
+    code = code.replace(/^\s*import\s+[\s\S]*?from\s+["'][^"']+["'];?\s*$/gm, "");
+    code = code.replace(/^export\s+(?=(?:async\s+)?(?:function|class|const|let|var)\b)/gm, "");
+    parts.push(`// --- ${file} ---\n${code.trim()}`);
+  }
+
+  const bundle = `(function () {\n"use strict";\n\n${parts.join("\n\n")}\n})();\n`;
+  const stageJsDir = path.join(stageDir, "js");
+  fs.rmSync(stageJsDir, { recursive: true, force: true });
+  fs.mkdirSync(stageJsDir, { recursive: true });
+  fs.writeFileSync(path.join(stageJsDir, "bundle.js"), bundle, "utf8");
+
+  const indexPath = path.join(stageDir, "index.html");
+  const indexHtml = fs.readFileSync(indexPath, "utf8");
+  const patchedHtml = indexHtml.replace(
+    /<script\s+type="module"\s+src="js\/app\.js"\s*><\/script>/i,
+    '<script src="js/bundle.js"></script>'
+  );
+  fs.writeFileSync(indexPath, patchedHtml, "utf8");
+  return path.join(stageJsDir, "bundle.js");
+}
+
 export function stageProductionApp(rootDir = ROOT_DIR, stageDir = STAGE_DIR) {
   fs.rmSync(stageDir, { recursive: true, force: true });
   fs.mkdirSync(stageDir, { recursive: true });
@@ -129,6 +180,8 @@ export function stageProductionApp(rootDir = ROOT_DIR, stageDir = STAGE_DIR) {
     }
     fs.cpSync(src, dest, { recursive: true });
   }
+
+  bundleForTizenTv(rootDir, stageDir);
   return stageDir;
 }
 
@@ -265,6 +318,13 @@ function buildWgt({ profile }) {
   const buildResultDir = path.join(stageDir, ".buildResult");
   const packageSource = fs.existsSync(buildResultDir) ? buildResultDir : stageDir;
 
+  // Remove stale .wgt files before packaging
+  if (fs.existsSync(DIST_DIR)) {
+    for (const f of fs.readdirSync(DIST_DIR)) {
+      if (f.endsWith(".wgt")) fs.rmSync(path.join(DIST_DIR, f), { force: true });
+    }
+  }
+
   const pkgArgs = ["package", "-t", "wgt"];
   if (profile) {
     pkgArgs.push("-s", profile);
@@ -280,7 +340,14 @@ function buildWgt({ profile }) {
 
   const wgtFiles = fs.readdirSync(DIST_DIR).filter((f) => f.endsWith(".wgt"));
   if (!wgtFiles.length) return null;
-  const wgtPath = path.join(DIST_DIR, wgtFiles[0]);
+  let wgtPath = path.join(DIST_DIR, wgtFiles[0]);
+  // Tizen TV pkgcmd fails if the .wgt filename contains spaces
+  if (/\s/.test(wgtFiles[0])) {
+    const cleanName = wgtFiles[0].replace(/\s+/g, "");
+    const cleanPath = path.join(DIST_DIR, cleanName);
+    fs.renameSync(wgtPath, cleanPath);
+    wgtPath = cleanPath;
+  }
   console.log(`\n✓ Signed Tizen package ready: ${wgtPath}`);
   return wgtPath;
 }
@@ -310,7 +377,7 @@ function getTvDuid(tvIp) {
     runBin(sdbBin, ["connect", tvIp]);
   }
   const target = tvIp && !tvIp.includes(":") ? `${tvIp}:26101` : tvIp;
-  const args = target ? ["-s", target, "capability"] : ["capability"];
+  const args = target ? ["-s", target, "shell", "0", "getduid"] : ["shell", "0", "getduid"];
   return runBin(sdbBin, args);
 }
 
@@ -393,6 +460,7 @@ function openSellerOffice() {
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === __filename) {
+  loadEnvFile();
   const localCfg = loadLocalConfig();
   const { command, positionals, flags } = parseCliArgs(process.argv);
   const tvIp = positionals[0] || flags.ip || process.env.TV_IP || localCfg.tvIp || "";

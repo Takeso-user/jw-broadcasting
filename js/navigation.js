@@ -19,7 +19,7 @@ export class TVNavigation {
   }
 
   _registerTizenKeys() {
-    const tvInput = window.tizen?.tvinputdevice;
+    const tvInput = window.tizen && window.tizen.tvinputdevice;
     if (!tvInput) return;
 
     const keys = [
@@ -74,11 +74,11 @@ export class TVNavigation {
 
   focus(el, { scroll = true } = {}) {
     if (!el) return false;
-    if (this.currentFocused && this.currentFocused !== el) {
-      this.currentFocused.classList?.remove("is-tv-focused");
+    if (this.currentFocused && this.currentFocused !== el && this.currentFocused.classList) {
+      this.currentFocused.classList.remove("is-tv-focused");
     }
     this.currentFocused = el;
-    el.classList?.add("is-tv-focused");
+    if (el.classList) el.classList.add("is-tv-focused");
     el.focus({ preventScroll: true });
     if (scroll) {
       this._scrollIntoViewSmooth(el);
@@ -96,12 +96,12 @@ export class TVNavigation {
 
   _handleFocusIn(event) {
     const target = event.target;
-    if (target?.matches?.(FOCUSABLE_SELECTOR)) {
-      if (this.currentFocused && this.currentFocused !== target) {
-        this.currentFocused.classList?.remove("is-tv-focused");
+    if (target && typeof target.matches === "function" && target.matches(FOCUSABLE_SELECTOR)) {
+      if (this.currentFocused && this.currentFocused !== target && this.currentFocused.classList) {
+        this.currentFocused.classList.remove("is-tv-focused");
       }
       this.currentFocused = target;
-      target.classList?.add("is-tv-focused");
+      if (target.classList) target.classList.add("is-tv-focused");
     }
   }
 
@@ -139,7 +139,7 @@ export class TVNavigation {
     const code = event.keyCode;
 
     // Allow typing inside text inputs (e.g., language filter) except Escape / ArrowUp / ArrowDown
-    const isInput = document.activeElement?.tagName === "INPUT";
+    const isInput = Boolean(document.activeElement && document.activeElement.tagName === "INPUT");
     if (isInput && key !== "Escape" && key !== "ArrowDown" && key !== "ArrowUp" && code !== 10009) {
       return;
     }
@@ -173,11 +173,12 @@ export class TVNavigation {
 
     // Enter / OK
     if (key === "Enter" || key === " ") {
+      const docActive = document.activeElement;
       const active =
-        document.activeElement?.matches?.(FOCUSABLE_SELECTOR)
-          ? document.activeElement
+        docActive && typeof docActive.matches === "function" && docActive.matches(FOCUSABLE_SELECTOR)
+          ? docActive
           : this.currentFocused;
-      if (active && active.matches?.(FOCUSABLE_SELECTOR)) {
+      if (active && typeof active.matches === "function" && active.matches(FOCUSABLE_SELECTOR)) {
         event.preventDefault();
         active.click();
       } else {

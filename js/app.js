@@ -1,4 +1,6 @@
 import {
+  QUALITY_STORAGE_KEY,
+  allSettled,
   clearApiCache,
   fetchCategory,
   fetchHomeData,
@@ -12,7 +14,6 @@ import { TVNavigation } from "./navigation.js";
 import { StreamingPlayer } from "./player.js";
 
 const LANG_STORAGE_KEY = "jw_tv_lang";
-const QUALITY_STORAGE_KEY = "jw_tv_quality";
 
 const QUALITY_OPTIONS = [
   { value: "auto", label: "Авто", desc: "Максимальное доступное (обычно 720p)" },
@@ -98,7 +99,7 @@ class JWVideoTVApp {
     });
     this.navCategoriesBtn.addEventListener("click", () => {
       const current = this.viewStack[this.viewStack.length - 1];
-      if (current?.type === "home") {
+      if (current && current.type === "home") {
         const section = document.getElementById("section-categories");
         if (section) {
           const firstCard = section.querySelector("[data-focusable]");
@@ -107,7 +108,7 @@ class JWVideoTVApp {
       } else {
         this.navigateToHome({ replace: true }).then(() => {
           const section = document.getElementById("section-categories");
-          const firstCard = section?.querySelector("[data-focusable]");
+          const firstCard = section ? section.querySelector("[data-focusable]") : null;
           if (firstCard) this.nav.focus(firstCard);
         });
       }
@@ -167,7 +168,7 @@ class JWVideoTVApp {
     const isHome = !current || current.type === "home";
     this.backBtn.hidden = isHome;
     this.navHomeBtn.classList.toggle("is-active", isHome);
-    this.navLatestBtn.classList.toggle("is-active", current?.key === "LatestVideos");
+    this.navLatestBtn.classList.toggle("is-active", Boolean(current && current.key === "LatestVideos"));
   }
 
   _saveCurrentViewFocus() {
@@ -195,7 +196,7 @@ class JWVideoTVApp {
   async navigateToCategory(key, title = "") {
     this._saveCurrentViewFocus();
     const prev = this.viewStack[this.viewStack.length - 1];
-    const breadcrumb = prev?.breadcrumb
+    const breadcrumb = prev && prev.breadcrumb
       ? [...prev.breadcrumb, { key: prev.key, title: prev.title }]
       : [{ key: null, title: "Главная" }];
 
@@ -263,8 +264,10 @@ class JWVideoTVApp {
     confirmBtn.addEventListener("click", () => {
       this.closeModal();
       try {
-        window.tizen?.application?.getCurrentApplication()?.exit();
-      } catch {
+        if (window.tizen && window.tizen.application) {
+          window.tizen.application.getCurrentApplication().exit();
+        }
+      } catch (e) {
         // Browser fallback when not running on physical Tizen TV
       }
     });
@@ -309,13 +312,15 @@ class JWVideoTVApp {
 
       // 1. Hero Spotlight (FeaturedLibraryVideos)
       const featured = data.featuredVideos[0] || data.latestVideos[0];
+      const featuredTitle = (data.featuredCategory && data.featuredCategory.name) || "ИЗБРАННОЕ";
+      const latestTitle = (data.latestCategory && data.latestCategory.name) || "Новые видео";
       if (featured) {
         const watchAllQueue = this._dedupeMedia([...data.featuredVideos, ...data.latestVideos]);
         const hero = this._buildHeroSection({
-          eyebrow: data.featuredCategory?.name || "ИЗБРАННОЕ",
+          eyebrow: featuredTitle,
           media: featured,
           primaryLabel: "▶  Смотреть",
-          onPrimary: () => this.openPlayer(watchAllQueue, 0, data.featuredCategory?.name || "Избранное"),
+          onPrimary: () => this.openPlayer(watchAllQueue, 0, featuredTitle),
           secondaryLabel: "▶  Начать просмотр",
           onSecondary: () => this.openPlayer(this._shuffle(watchAllQueue), 0, "Непрерывный просмотр"),
         });
@@ -326,13 +331,13 @@ class JWVideoTVApp {
       if (data.latestVideos.length) {
         const latestRail = this._buildVideoRailSection({
           id: "section-latest",
-          title: data.latestCategory?.name || "Новые видео",
+          title: latestTitle,
           count: data.latestVideos.length,
           videos: data.latestVideos.slice(0, 18),
-          onPlayVideo: (idx) => this.openPlayer(data.latestVideos, idx, data.latestCategory?.name || "Новые видео"),
-          onPlayAll: () => this.openPlayer(data.latestVideos, 0, data.latestCategory?.name || "Новые видео"),
-          onShuffle: () => this.openPlayer(this._shuffle(data.latestVideos), 0, `${data.latestCategory?.name || "Новые видео"} · Случайно`),
-          onSeeAll: () => this.navigateToCategory("LatestVideos", data.latestCategory?.name || "Новые видео"),
+          onPlayVideo: (idx) => this.openPlayer(data.latestVideos, idx, latestTitle),
+          onPlayAll: () => this.openPlayer(data.latestVideos, 0, latestTitle),
+          onShuffle: () => this.openPlayer(this._shuffle(data.latestVideos), 0, `${latestTitle} · Случайно`),
+          onSeeAll: () => this.navigateToCategory("LatestVideos", latestTitle),
         });
         frag.appendChild(latestRail);
       }
@@ -460,13 +465,13 @@ class JWVideoTVApp {
     const batchSize = 4;
     for (let i = 0; i < onDemandSubs.length; i += batchSize) {
       const batch = onDemandSubs.slice(i, i + batchSize);
-      const settled = await Promise.allSettled(
+      const settled = await allSettled(
         batch.map((sub) => fetchCategory(this.langCode, sub.key, { detailed: 1 }))
       );
       if (token !== this.renderToken) return;
 
       settled.forEach((result, idx) => {
-        if (result.status !== "fulfilled" || !result.value?.category) return;
+        if (result.status !== "fulfilled" || !result.value || !result.value.category) return;
         const subCat = result.value.category;
         const videos = filterPlayableVideos(subCat.media || []);
         if (!videos.length) return;
@@ -536,7 +541,7 @@ class JWVideoTVApp {
 
   async _renderLeafCategory(view, cat, pagination, token, restore) {
     let videos = filterPlayableVideos(cat.media || []);
-    const totalCount = pagination?.totalCount || videos.length;
+    const totalCount = (pagination && pagination.totalCount) || videos.length;
 
     const frag = document.createDocumentFragment();
     const header = document.createElement("section");
@@ -609,17 +614,18 @@ class JWVideoTVApp {
               offset: videos.length,
             });
             if (token !== this.renderToken) return;
-            const nextBatch = filterPlayableVideos(nextRes.category?.media || []);
+            const nextBatch = filterPlayableVideos((nextRes.category && nextRes.category.media) || []);
             const prevLen = videos.length;
             videos = [...videos, ...nextBatch];
             appendCards(nextBatch, prevLen);
-            if (!nextBatch.length || videos.length >= (nextRes.pagination?.totalCount || videos.length)) {
+            const nextTotal = (nextRes.pagination && nextRes.pagination.totalCount) || videos.length;
+            if (!nextBatch.length || videos.length >= nextTotal) {
               moreWrap.remove();
             } else {
               moreBtn.disabled = false;
-              moreBtn.textContent = `Загрузить ещё (${videos.length} из ${nextRes.pagination.totalCount})`;
+              moreBtn.textContent = `Загрузить ещё (${videos.length} из ${nextTotal})`;
             }
-          } catch {
+          } catch (e) {
             moreBtn.disabled = false;
             moreBtn.textContent = "Повторить загрузку";
           }
@@ -652,7 +658,7 @@ class JWVideoTVApp {
         <div class="hero-meta">
           <span class="hero-chip">Стриминг HD</span>
           ${dur ? `<span class="hero-chip">${this._escape(dur)}</span>` : ""}
-          ${media.availableLanguages?.length ? `<span class="hero-chip">${media.availableLanguages.length} яз.</span>` : ""}
+          ${media.availableLanguages && media.availableLanguages.length ? `<span class="hero-chip">${media.availableLanguages.length} яз.</span>` : ""}
         </div>
         <div class="hero-actions"></div>
       </div>
@@ -818,7 +824,7 @@ class JWVideoTVApp {
   }
 
   openPlayer(playlist, startIndex = 0, contextTitle = "") {
-    if (!playlist?.length) return;
+    if (!playlist || !playlist.length) return;
     this.lastFocusBeforePlayer = document.activeElement;
     this.player.open({
       playlist,
@@ -987,11 +993,12 @@ class JWVideoTVApp {
   }
 
   _escape(str) {
-    return String(str ?? "")
-      .replaceAll("&", "&amp;")
-      .replaceAll("<", "&lt;")
-      .replaceAll(">", "&gt;")
-      .replaceAll('"', "&quot;");
+    const value = str === null || str === undefined ? "" : String(str);
+    return value
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;");
   }
 }
 

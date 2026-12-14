@@ -1,5 +1,6 @@
 const API_BASE = "https://b.jw-cdn.org/apis/mediator/v1";
 const TOKEN_URL = "https://b.jw-cdn.org/tokens/jworg.jwt";
+export const QUALITY_STORAGE_KEY = "jw_tv_quality";
 
 let cachedToken = null;
 let tokenPromise = null;
@@ -87,9 +88,20 @@ export function sortLanguagesWithPopular(languages) {
   return { popular, rest, all: [...popular, ...rest] };
 }
 
+export function allSettled(promises) {
+  return Promise.all(
+    promises.map((p) =>
+      Promise.resolve(p).then(
+        (value) => ({ status: "fulfilled", value }),
+        (reason) => ({ status: "rejected", reason })
+      )
+    )
+  );
+}
+
 export async function fetchHomeData(langCode = "U") {
   const enc = encodeURIComponent(langCode);
-  const [featuredRes, latestRes, vodRes] = await Promise.allSettled([
+  const [featuredRes, latestRes, vodRes] = await allSettled([
     apiGet(`/categories/${enc}/FeaturedLibraryVideos?detailed=1&clientType=www`),
     apiGet(`/categories/${enc}/LatestVideos?detailed=1&clientType=www`),
     apiGet(`/categories/${enc}/VideoOnDemand?detailed=1&mediaLimit=0&clientType=www`),
@@ -101,12 +113,12 @@ export async function fetchHomeData(langCode = "U") {
 
   if (!featuredCategory && !latestCategory && !vodCategory) {
     const reason = vodRes.reason || latestRes.reason || featuredRes.reason;
-    throw reason || new Error("Не удалось загрузить каталог JW.org");
+    throw reason || new Error("Не удалось загрузить каталог");
   }
 
-  const featuredVideos = filterPlayableVideos(featuredCategory?.media || []);
-  const latestVideos = filterPlayableVideos(latestCategory?.media || []);
-  const categories = (vodCategory?.subcategories || []).filter(
+  const featuredVideos = filterPlayableVideos((featuredCategory && featuredCategory.media) || []);
+  const latestVideos = filterPlayableVideos((latestCategory && latestCategory.media) || []);
+  const categories = ((vodCategory && vodCategory.subcategories) || []).filter(
     (sub) => !(sub.tags || []).includes("WebExclude")
   );
 
@@ -179,7 +191,7 @@ export function getBestImage(images, preferHero = false) {
 }
 
 export function getVideoStreams(media) {
-  const raw = Array.isArray(media?.files) ? media.files : [];
+  const raw = media && Array.isArray(media.files) ? media.files : [];
   const videos = raw.filter(
     (f) => f && f.progressiveDownloadURL && (!f.mimetype || f.mimetype.startsWith("video/"))
   );
@@ -205,10 +217,12 @@ export function getVideoStreams(media) {
 }
 
 export function getSubtitleUrl(media, selectedStream = null) {
-  if (selectedStream?.subtitles?.url) return selectedStream.subtitles.url;
-  const files = Array.isArray(media?.files) ? media.files : [];
+  if (selectedStream && selectedStream.subtitles && selectedStream.subtitles.url) {
+    return selectedStream.subtitles.url;
+  }
+  const files = media && Array.isArray(media.files) ? media.files : [];
   for (const f of files) {
-    if (f?.subtitles?.url) return f.subtitles.url;
+    if (f && f.subtitles && f.subtitles.url) return f.subtitles.url;
   }
   return null;
 }

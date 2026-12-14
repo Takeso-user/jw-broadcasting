@@ -4,7 +4,7 @@
         id="https://videoteka-tv.local/app"
         version="1.0.0"
         viewmodes="maximized">
-  <tizen:application id="videotek01.Videoteka"
+  <tizen:application id="videotek01.JWVideo"
                      package="videotek01"
                      required_version="5.5"/>
   <content src="index.html"/>

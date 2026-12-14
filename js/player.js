@@ -1,4 +1,5 @@
 import {
+  QUALITY_STORAGE_KEY,
   fetchMediaItem,
   formatDuration,
   getBestImage,
@@ -9,7 +10,6 @@ import {
 } from "./api.js";
 
 const SPEEDS = [0.75, 1, 1.25, 1.5, 2];
-const QUALITY_STORAGE_KEY = "jw_tv_quality";
 const SUBTITLES_STORAGE_KEY = "jw_tv_subtitles";
 
 export class StreamingPlayer {
@@ -345,7 +345,7 @@ export class StreamingPlayer {
     this.root.hidden = true;
     this.nav.setCustomKeyHandler(null);
 
-    this.onClose?.();
+    if (typeof this.onClose === "function") this.onClose();
   }
 
   async _loadPlaylistIndex(index, { langCode = null, resumeTime = 0, shouldPlay = true } = {}) {
@@ -362,8 +362,8 @@ export class StreamingPlayer {
     try {
       const naturalKey = item.languageAgnosticNaturalKey || item.naturalKey;
       const needsFetch =
-        !item.files?.length ||
-        !item.availableLanguages?.length ||
+        !(item.files && item.files.length) ||
+        !(item.availableLanguages && item.availableLanguages.length) ||
         (langCode && langCode !== item._loadedLangCode);
 
       if (needsFetch && naturalKey) {
@@ -401,8 +401,8 @@ export class StreamingPlayer {
   }
 
   _startStream(stream, { resumeTime = 0, shouldPlay = true } = {}) {
-    if (!stream?.progressiveDownloadURL) return;
-    const poster = getBestImage(this.currentMedia?.images, true);
+    if (!stream || !stream.progressiveDownloadURL) return;
+    const poster = getBestImage(this.currentMedia && this.currentMedia.images, true);
     if (poster) {
       this.video.poster = poster;
     }
@@ -480,7 +480,7 @@ export class StreamingPlayer {
 
   _updateHeaderUI() {
     const m = this.currentMedia;
-    this.hudTitle.textContent = m?.title || "";
+    this.hudTitle.textContent = (m && m.title) || "";
     const pos = this.playlist.length > 1 ? `${this.currentIndex + 1} / ${this.playlist.length}` : "";
     const metaParts = [this.contextTitle, pos].filter(Boolean);
     this.hudMeta.textContent = metaParts.join("  ·  ");
@@ -491,7 +491,7 @@ export class StreamingPlayer {
   }
 
   _updateQualityUI() {
-    const label = this.activeStream?.label || "HD";
+    const label = (this.activeStream && this.activeStream.label) || "HD";
     this.hudQualityBadge.textContent = label;
     this.qualityLabel.textContent = this.preferredQuality === "auto" ? `Авто · ${label}` : label;
   }
@@ -516,7 +516,7 @@ export class StreamingPlayer {
   _updateProgressUI() {
     const dur = Number.isFinite(this.video.duration) && this.video.duration > 0
       ? this.video.duration
-      : this.currentMedia?.duration || 0;
+      : (this.currentMedia && this.currentMedia.duration) || 0;
     const cur = this.video.currentTime || 0;
     const pct = dur > 0 ? Math.min(100, (cur / dur) * 100) : 0;
 
@@ -640,8 +640,9 @@ export class StreamingPlayer {
 
     if (type === "quality") {
       this.drawerTitle.textContent = "Качество видео";
+      const topLabel = (this.streams[0] && this.streams[0].label) || "HD";
       const options = [
-        { value: "auto", title: "Автоматически", sub: `Максимум (${this.streams[0]?.label || "HD"})` },
+        { value: "auto", title: "Автоматически", sub: `Максимум (${topLabel})` },
         ...this.streams.map((s) => ({
           value: s.label,
           title: s.label,
@@ -665,7 +666,8 @@ export class StreamingPlayer {
           this.preferredQuality = opt.value;
           localStorage.setItem(QUALITY_STORAGE_KEY, opt.value);
           const nextStream = pickStreamByQuality(this.streams, opt.value);
-          if (nextStream && nextStream.progressiveDownloadURL !== this.activeStream?.progressiveDownloadURL) {
+          const curUrl = this.activeStream ? this.activeStream.progressiveDownloadURL : null;
+          if (nextStream && nextStream.progressiveDownloadURL !== curUrl) {
             const resumeTime = this.video.currentTime || 0;
             const shouldPlay = !this.video.paused;
             this.activeStream = nextStream;
@@ -703,7 +705,9 @@ export class StreamingPlayer {
     } else if (type === "language") {
       this.drawerTitle.textContent = "Язык этого видео";
       const allLangs = this.getLanguages() || [];
-      const availCodes = new Set(this.currentMedia?.availableLanguages || [this.currentLangCode]);
+      const availCodes = new Set(
+        (this.currentMedia && this.currentMedia.availableLanguages) || [this.currentLangCode]
+      );
       const filtered = allLangs.filter((l) => availCodes.has(l.code));
       const { all } = sortLanguagesWithPopular(filtered);
       const list = all.length ? all : [{ code: this.currentLangCode, vernacular: this._getLanguageLabel(this.currentLangCode), name: "" }];

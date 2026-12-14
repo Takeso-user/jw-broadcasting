@@ -1,4 +1,5 @@
 dist/
+.env
 runner/config.local.json
 .DS_Store
 *.wgt
