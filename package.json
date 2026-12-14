@@ -1,0 +1,13 @@
+{
+  "name": "videoteka-smart-tv",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Minimalist Streaming Video Library for Samsung Smart TV (Tizen) + 51-inch TV Emulator Runner",
+  "scripts": {
+    "start": "node runner/server.mjs",
+    "dev": "node runner/server.mjs",
+    "tv": "node runner/server.mjs",
+    "test": "node --test tests/*.test.mjs"
+  }
+}

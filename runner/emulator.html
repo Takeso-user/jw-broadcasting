@@ -1,0 +1,627 @@
+<!doctype html>
+<html lang="ru">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>51" Smart TV Emulator — Видеотека</title>
+    <style>
+      :root {
+        color-scheme: dark;
+        --bg: #0c0f14;
+        --panel: #141922;
+        --panel-border: rgba(255, 255, 255, 0.08);
+        --text: #e9edf5;
+        --muted: #8c96a8;
+        --accent: #75a1ed;
+        --bezel: #16181d;
+        --bezel-edge: #2d323c;
+      }
+
+      * {
+        box-sizing: border-box;
+      }
+
+      html,
+      body {
+        margin: 0;
+        width: 100%;
+        height: 100%;
+        overflow: hidden;
+        background: radial-gradient(circle at 35% 20%, #19212e 0%, #0b0e13 68%);
+        color: var(--text);
+        font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      }
+
+      .shell {
+        display: grid;
+        grid-template-rows: 52px 1fr;
+        width: 100%;
+        height: 100%;
+      }
+
+      .toolbar {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 16px;
+        padding: 0 20px;
+        background: rgba(16, 20, 28, 0.9);
+        border-bottom: 1px solid var(--panel-border);
+        backdrop-filter: blur(10px);
+      }
+
+      .toolbar-left,
+      .toolbar-right {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+      }
+
+      .badge {
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        padding: 5px 10px;
+        border-radius: 999px;
+        background: rgba(117, 161, 237, 0.14);
+        border: 1px solid rgba(117, 161, 237, 0.35);
+        color: #cfe0ff;
+        font-size: 12px;
+        font-weight: 600;
+        letter-spacing: 0.02em;
+      }
+
+      .badge-dot {
+        width: 7px;
+        height: 7px;
+        border-radius: 50%;
+        background: #52d69b;
+        box-shadow: 0 0 8px #52d69b;
+      }
+
+      .specs {
+        color: var(--muted);
+        font-size: 12px;
+        white-space: nowrap;
+      }
+
+      .tool-btn,
+      .tool-select {
+        height: 30px;
+        padding: 0 11px;
+        border-radius: 6px;
+        border: 1px solid var(--panel-border);
+        background: #1c222e;
+        color: var(--text);
+        font-size: 12px;
+        cursor: pointer;
+        transition: background 140ms ease, border-color 140ms ease;
+      }
+
+      .tool-btn:hover,
+      .tool-select:hover {
+        background: #252d3c;
+        border-color: rgba(255, 255, 255, 0.2);
+      }
+
+      .tool-btn.is-active {
+        background: rgba(117, 161, 237, 0.2);
+        border-color: rgba(117, 161, 237, 0.5);
+        color: #d9e7ff;
+      }
+
+      .workspace {
+        display: grid;
+        grid-template-columns: 1fr 252px;
+        min-height: 0;
+        width: 100%;
+        height: 100%;
+      }
+
+      .workspace.remote-hidden {
+        grid-template-columns: 1fr 0px;
+      }
+
+      .stage {
+        position: relative;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        padding: 24px 28px 20px;
+        min-width: 0;
+        min-height: 0;
+      }
+
+      .tv-unit {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+      }
+
+      .tv-bezel {
+        position: relative;
+        padding: 14px 14px 20px;
+        border-radius: 10px;
+        background: linear-gradient(145deg, #252932 0%, #121419 52%, #1b1e25 100%);
+        border: 1px solid var(--bezel-edge);
+        box-shadow:
+          0 28px 70px rgba(0, 0, 0, 0.72),
+          0 0 0 1px rgba(0, 0, 0, 0.8),
+          inset 0 1px 0 rgba(255, 255, 255, 0.12);
+      }
+
+      .tv-screen-wrap {
+        position: relative;
+        overflow: hidden;
+        background: #07090e;
+        border-radius: 2px;
+        box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.06);
+      }
+
+      .tv-iframe {
+        position: absolute;
+        top: 0;
+        left: 0;
+        border: 0;
+        transform-origin: 0 0;
+        background: #07090e;
+      }
+
+      .safe-area {
+        position: absolute;
+        inset: 5%;
+        border: 1.5px dashed rgba(255, 210, 90, 0.75);
+        pointer-events: none;
+        display: none;
+      }
+
+      .safe-area.visible {
+        display: block;
+      }
+
+      .safe-area::after {
+        content: "TV Title-Safe Area (90%)";
+        position: absolute;
+        top: 6px;
+        left: 8px;
+        padding: 2px 6px;
+        border-radius: 4px;
+        background: rgba(0, 0, 0, 0.72);
+        color: #ffd25a;
+        font-size: 11px;
+      }
+
+      .tv-chin {
+        position: relative;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        height: 14px;
+        margin-top: 6px;
+      }
+
+      .tv-brand {
+        font-size: 9px;
+        font-weight: 700;
+        letter-spacing: 0.34em;
+        color: #7d8594;
+        user-select: none;
+      }
+
+      .tv-led {
+        position: absolute;
+        right: 8px;
+        width: 5px;
+        height: 5px;
+        border-radius: 50%;
+        background: #48d597;
+        box-shadow: 0 0 6px #48d597;
+      }
+
+      .tv-neck {
+        width: 76px;
+        height: 18px;
+        background: linear-gradient(180deg, #1b1f27 0%, #2a303b 100%);
+        border-left: 1px solid rgba(255, 255, 255, 0.06);
+        border-right: 1px solid rgba(255, 255, 255, 0.06);
+      }
+
+      .tv-stand {
+        width: 240px;
+        height: 10px;
+        border-radius: 999px 999px 4px 4px;
+        background: linear-gradient(180deg, #323946 0%, #181c23 100%);
+        box-shadow: 0 10px 26px rgba(0, 0, 0, 0.7);
+      }
+
+      .tv-caption {
+        margin-top: 12px;
+        font-size: 11px;
+        color: var(--muted);
+        letter-spacing: 0.04em;
+      }
+
+      .sidebar {
+        display: flex;
+        flex-direction: column;
+        gap: 14px;
+        padding: 16px;
+        background: var(--panel);
+        border-left: 1px solid var(--panel-border);
+        overflow: hidden;
+      }
+
+      .workspace.remote-hidden .sidebar {
+        padding: 0;
+        border-left: 0;
+      }
+
+      .remote-body {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 12px;
+        padding: 14px 14px 16px;
+        border-radius: 26px;
+        background: linear-gradient(180deg, #222731 0%, #151920 100%);
+        border: 1px solid rgba(255, 255, 255, 0.09);
+        box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08), 0 12px 28px rgba(0, 0, 0, 0.45);
+      }
+
+      .remote-top {
+        display: flex;
+        width: 100%;
+        align-items: center;
+        justify-content: space-between;
+      }
+
+      .remote-label {
+        font-size: 10px;
+        font-weight: 700;
+        letter-spacing: 0.16em;
+        color: var(--muted);
+      }
+
+      .r-btn {
+        display: grid;
+        place-items: center;
+        border: 1px solid rgba(255, 255, 255, 0.1);
+        background: #29303d;
+        color: var(--text);
+        cursor: pointer;
+        user-select: none;
+        transition: transform 80ms ease, background 120ms ease, border-color 120ms ease;
+      }
+
+      .r-btn:hover {
+        background: #343d4e;
+        border-color: rgba(255, 255, 255, 0.24);
+      }
+
+      .r-btn:active {
+        transform: scale(0.94);
+        background: #3e495e;
+      }
+
+      .r-power {
+        width: 30px;
+        height: 30px;
+        border-radius: 50%;
+        color: #ff7b7b;
+        font-size: 13px;
+      }
+
+      .dpad {
+        display: grid;
+        grid-template-columns: repeat(3, 46px);
+        grid-template-rows: repeat(3, 46px);
+        gap: 6px;
+        padding: 8px;
+        border-radius: 50%;
+        background: #14181f;
+        border: 1px solid rgba(255, 255, 255, 0.06);
+      }
+
+      .dpad .r-btn {
+        border-radius: 12px;
+        font-size: 15px;
+      }
+
+      .dpad .r-ok {
+        border-radius: 50%;
+        background: #38465a;
+        font-size: 11px;
+        font-weight: 700;
+        letter-spacing: 0.06em;
+      }
+
+      .remote-actions {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 8px;
+        width: 100%;
+      }
+
+      .remote-actions .r-btn {
+        height: 34px;
+        border-radius: 10px;
+        font-size: 11px;
+        font-weight: 600;
+        letter-spacing: 0.04em;
+      }
+
+      .remote-media {
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        gap: 6px;
+        width: 100%;
+      }
+
+      .remote-media .r-btn {
+        height: 32px;
+        border-radius: 9px;
+        font-size: 13px;
+      }
+
+      .log-box {
+        flex: 1;
+        min-height: 0;
+        display: flex;
+        flex-direction: column;
+        border-radius: 10px;
+        background: #0e1218;
+        border: 1px solid var(--panel-border);
+        overflow: hidden;
+      }
+
+      .log-header {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        padding: 8px 10px;
+        border-bottom: 1px solid var(--panel-border);
+        font-size: 11px;
+        font-weight: 600;
+        color: var(--muted);
+      }
+
+      .log-list {
+        flex: 1;
+        margin: 0;
+        padding: 8px 10px;
+        list-style: none;
+        overflow-y: auto;
+        font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+        font-size: 11px;
+        line-height: 1.5;
+        color: #b7c3d6;
+      }
+
+      .log-list li {
+        border-bottom: 1px solid rgba(255, 255, 255, 0.04);
+        padding: 2px 0;
+      }
+
+      .log-time {
+        color: #6b7688;
+        margin-right: 6px;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="shell">
+      <header class="toolbar">
+        <div class="toolbar-left">
+          <span class="badge"><span class="badge-dot"></span>51" Smart TV · Видеотека</span>
+          <span class="specs" id="tv-specs">51" (129.5 cm) · 16:9 · 1920×1080 FHD · ~43.2 PPI · Tizen TV</span>
+        </div>
+        <div class="toolbar-right">
+          <select id="res-select" class="tool-select" aria-label="TV Resolution">
+            <option value="1920x1080" selected>1920×1080 (Full HD TV)</option>
+            <option value="1280x720">1280×720 (HD TV)</option>
+          </select>
+          <button id="safe-btn" class="tool-btn" type="button">Safe Area</button>
+          <button id="reload-btn" class="tool-btn" type="button">Reload</button>
+          <button id="remote-btn" class="tool-btn is-active" type="button">Remote</button>
+        </div>
+      </header>
+
+      <div id="workspace" class="workspace">
+        <main id="stage" class="stage">
+          <div class="tv-unit">
+            <div class="tv-bezel">
+              <div id="screen-wrap" class="tv-screen-wrap">
+                <iframe
+                  id="tv-frame"
+                  class="tv-iframe"
+                  src="/index.html?tizenShim=1"
+                  title="Видеотека Smart TV"
+                  allow="autoplay; fullscreen"
+                ></iframe>
+                <div id="safe-area" class="safe-area"></div>
+              </div>
+              <div class="tv-chin">
+                <span class="tv-brand">SAMSUNG · 51"</span>
+                <span class="tv-led" title="TV Power On"></span>
+              </div>
+            </div>
+            <div class="tv-neck"></div>
+            <div class="tv-stand"></div>
+            <div class="tv-caption" id="scale-caption">
+              Physical diagonal: 51" (112.9 × 63.5 cm) · Scale: 100%
+            </div>
+          </div>
+        </main>
+
+        <aside class="sidebar" aria-label="Samsung TV Remote">
+          <div class="remote-body">
+            <div class="remote-top">
+              <span class="remote-label">SMART REMOTE</span>
+              <button class="r-btn r-power" data-action="reload" title="Restart App">⏻</button>
+            </div>
+
+            <div class="dpad">
+              <div></div>
+              <button class="r-btn" data-key="ArrowUp" data-code="ArrowUp" data-keycode="38" aria-label="Up">▲</button>
+              <div></div>
+              <button class="r-btn" data-key="ArrowLeft" data-code="ArrowLeft" data-keycode="37" aria-label="Left">◀</button>
+              <button class="r-btn r-ok" data-key="Enter" data-code="Enter" data-keycode="13" aria-label="OK">OK</button>
+              <button class="r-btn" data-key="ArrowRight" data-code="ArrowRight" data-keycode="39" aria-label="Right">▶</button>
+              <div></div>
+              <button class="r-btn" data-key="ArrowDown" data-code="ArrowDown" data-keycode="40" aria-label="Down">▼</button>
+              <div></div>
+            </div>
+
+            <div class="remote-actions">
+              <button class="r-btn" data-key="Escape" data-code="Escape" data-keycode="10009">↩ BACK</button>
+              <button class="r-btn" data-action="reload">⌂ HOME</button>
+            </div>
+
+            <div class="remote-media">
+              <button class="r-btn" data-key="MediaRewind" data-code="MediaRewind" data-keycode="412" title="Назад 5с">⏪</button>
+              <button class="r-btn" data-key="MediaPlayPause" data-code="MediaPlayPause" data-keycode="10252" title="Пауза / Плей">⏯</button>
+              <button class="r-btn" data-key="MediaFastForward" data-code="MediaFastForward" data-keycode="417" title="Вперёд 15с">⏩</button>
+            </div>
+          </div>
+
+          <div class="log-box">
+            <div class="log-header">
+              <span>Tizen TV Console</span>
+              <span id="tizen-status">Ready</span>
+            </div>
+            <ul id="log-list" class="log-list"></ul>
+          </div>
+        </aside>
+      </div>
+    </div>
+
+    <script>
+      const stage = document.getElementById("stage");
+      const workspace = document.getElementById("workspace");
+      const screenWrap = document.getElementById("screen-wrap");
+      const tvFrame = document.getElementById("tv-frame");
+      const safeArea = document.getElementById("safe-area");
+      const resSelect = document.getElementById("res-select");
+      const safeBtn = document.getElementById("safe-btn");
+      const reloadBtn = document.getElementById("reload-btn");
+      const remoteBtn = document.getElementById("remote-btn");
+      const tvSpecs = document.getElementById("tv-specs");
+      const scaleCaption = document.getElementById("scale-caption");
+      const logList = document.getElementById("log-list");
+      const tizenStatus = document.getElementById("tizen-status");
+
+      let logicalWidth = 1920;
+      let logicalHeight = 1080;
+
+      function addLog(message) {
+        const li = document.createElement("li");
+        const now = new Date();
+        const ts = now.toTimeString().slice(0, 8);
+        li.innerHTML = `<span class="log-time">${ts}</span>${message}`;
+        logList.prepend(li);
+        while (logList.children.length > 35) {
+          logList.removeChild(logList.lastChild);
+        }
+      }
+
+      function layoutTV() {
+        const rect = stage.getBoundingClientRect();
+        const availW = Math.max(320, rect.width - 72);
+        const availH = Math.max(200, rect.height - 120);
+        const scale = Math.min(availW / logicalWidth, availH / logicalHeight);
+
+        const displayW = Math.floor(logicalWidth * scale);
+        const displayH = Math.floor(logicalHeight * scale);
+
+        screenWrap.style.width = `${displayW}px`;
+        screenWrap.style.height = `${displayH}px`;
+
+        tvFrame.style.width = `${logicalWidth}px`;
+        tvFrame.style.height = `${logicalHeight}px`;
+        tvFrame.style.transform = `scale(${scale})`;
+
+        const ppi = (Math.hypot(logicalWidth, logicalHeight) / 51).toFixed(1);
+        const label = logicalWidth === 1920 ? "FHD" : "HD";
+        tvSpecs.textContent = `51" (129.5 cm) · 16:9 · ${logicalWidth}×${logicalHeight} ${label} · ~${ppi} PPI · Tizen TV`;
+        scaleCaption.textContent = `Physical diagonal: 51" (112.9 × 63.5 cm) · Viewport: ${logicalWidth}×${logicalHeight} · Scale: ${Math.round(scale * 100)}%`;
+      }
+
+      function sendRemoteKey(key, code, keyCode) {
+        tvFrame.contentWindow?.postMessage(
+          { type: "tv-remote:key", key, code, keyCode },
+          "*"
+        );
+        addLog(`Remote: ${key} (${keyCode})`);
+      }
+
+      function reloadApp() {
+        tvFrame.src = `/index.html?tizenShim=1&t=${Date.now()}`;
+        addLog("App reloaded");
+      }
+
+      resSelect.addEventListener("change", () => {
+        const [w, h] = resSelect.value.split("x").map(Number);
+        logicalWidth = w;
+        logicalHeight = h;
+        layoutTV();
+        addLog(`Resolution: ${w}×${h}`);
+      });
+
+      safeBtn.addEventListener("click", () => {
+        const active = safeArea.classList.toggle("visible");
+        safeBtn.classList.toggle("is-active", active);
+      });
+
+      reloadBtn.addEventListener("click", reloadApp);
+
+      remoteBtn.addEventListener("click", () => {
+        const hidden = workspace.classList.toggle("remote-hidden");
+        remoteBtn.classList.toggle("is-active", !hidden);
+        requestAnimationFrame(layoutTV);
+      });
+
+      document.querySelectorAll(".r-btn").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          if (btn.dataset.action === "reload") {
+            reloadApp();
+            return;
+          }
+          sendRemoteKey(
+            btn.dataset.key,
+            btn.dataset.code,
+            Number(btn.dataset.keycode)
+          );
+        });
+      });
+
+      window.addEventListener("keydown", (event) => {
+        if (["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown", "Enter", "Escape", "Backspace", " "].includes(event.key)) {
+          event.preventDefault();
+          const keyCode =
+            event.key === "Escape" || event.key === "Backspace"
+              ? 10009
+              : event.keyCode;
+          sendRemoteKey(event.key, event.code, keyCode);
+        }
+      });
+
+      window.addEventListener("message", (event) => {
+        if (event.data?.type === "tizen:registerKey") {
+          tizenStatus.textContent = "Tizen API OK";
+          addLog(`registerKey("${event.data.keyName}")`);
+        } else if (event.data?.type === "tizen:registerKeyBatch") {
+          tizenStatus.textContent = "Tizen API OK";
+          addLog(`registerKeyBatch(${event.data.keyNames.length} keys)`);
+        } else if (event.data?.type === "tizen:exit") {
+          addLog("tizen.application.exit() called");
+        }
+      });
+
+      const ro = new ResizeObserver(layoutTV);
+      ro.observe(stage);
+      layoutTV();
+      addLog('51" Smart TV Emulator ready');
+    </script>
+  </body>
+</html>
