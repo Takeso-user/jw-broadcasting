@@ -43,6 +43,7 @@ class JWVideoTVApp {
     this.navQualityBtn = document.getElementById("nav-quality-btn");
     this.navLangBtn = document.getElementById("nav-lang-btn");
     this.contentRoot = document.getElementById("app-content");
+    this.offlineBanner = document.getElementById("offline-banner");
     this.modalOverlay = document.getElementById("modal-overlay");
     this.modalBox = document.getElementById("modal-box");
     this.modalTitle = document.getElementById("modal-title");
@@ -70,6 +71,7 @@ class JWVideoTVApp {
     this.nav.init();
     this._bindTopbar();
     this._bindModal();
+    this._bindNetworkEvents();
     this._updateQualityButton();
 
     this._renderLoading("Подключение к JW Video…");
@@ -112,6 +114,23 @@ class JWVideoTVApp {
     });
     this.navQualityBtn.addEventListener("click", () => this.openQualityModal());
     this.navLangBtn.addEventListener("click", () => this.openLanguageModal());
+  }
+
+  _bindNetworkEvents() {
+    const syncNetworkState = () => {
+      const offline = navigator.onLine === false;
+      if (this.offlineBanner) {
+        this.offlineBanner.hidden = !offline;
+      }
+    };
+    window.addEventListener("offline", syncNetworkState);
+    window.addEventListener("online", () => {
+      syncNetworkState();
+      // If currently showing an error screen, auto-retry when network returns
+      const retryBtn = this.contentRoot.querySelector("#retry-view-btn");
+      if (retryBtn) retryBtn.click();
+    });
+    syncNetworkState();
   }
 
   _bindModal() {
@@ -213,11 +232,46 @@ class JWVideoTVApp {
       }
       return;
     }
-    // On Home: if scrolled down or focused deep, jump focus back to top/hero
-    if (this.contentRoot.scrollTop > 20) {
+    // On Home: if scrolled down, return to top; otherwise show Samsung TV Exit Confirmation modal
+    if (this.contentRoot.scrollTop > 40) {
       this.contentRoot.scrollTo({ top: 0, behavior: "smooth" });
       this.nav.focusFirst(this.contentRoot);
+      return;
     }
+    this.openExitModal();
+  }
+
+  openExitModal() {
+    this.lastFocusBeforeModal = document.activeElement;
+    this.activeModal = "exit";
+    this.modalTitle.textContent = "Выйти из JW Video?";
+    this.modalSearchWrap.hidden = true;
+    this.modalList.innerHTML = `
+      <div class="modal-confirm-body">
+        <p class="modal-confirm-text">Вы действительно хотите закрыть приложение?</p>
+        <div class="modal-confirm-actions">
+          <button type="button" class="pill-btn" id="exit-cancel-btn" data-focusable>Остаться</button>
+          <button type="button" class="pill-btn primary" id="exit-confirm-btn" data-focusable>Выйти</button>
+        </div>
+      </div>
+    `;
+
+    const cancelBtn = this.modalList.querySelector("#exit-cancel-btn");
+    const confirmBtn = this.modalList.querySelector("#exit-confirm-btn");
+
+    cancelBtn.addEventListener("click", () => this.closeModal());
+    confirmBtn.addEventListener("click", () => {
+      this.closeModal();
+      try {
+        window.tizen?.application?.getCurrentApplication()?.exit();
+      } catch {
+        // Browser fallback when not running on physical Tizen TV
+      }
+    });
+
+    this.modalOverlay.hidden = false;
+    this.nav.setScope(this.modalBox);
+    this.nav.focus(cancelBtn, { scroll: false });
   }
 
   _renderLoading(message = "Загрузка…") {

@@ -1,13 +1,19 @@
 {
-  "name": "videoteka-smart-tv",
+  "name": "jw-video-smart-tv",
   "version": "1.0.0",
   "private": true,
   "type": "module",
-  "description": "Minimalist Streaming Video Library for Samsung Smart TV (Tizen) + 51-inch TV Emulator Runner",
+  "description": "Minimalist Streaming Video Library (JW Video) for Samsung Smart TV (Tizen) + 51-inch TV Emulator & Store Release Runner",
   "scripts": {
     "start": "node runner/server.mjs",
     "dev": "node runner/server.mjs",
     "tv": "node runner/server.mjs",
+    "tv:connect": "node runner/tizen-cli.mjs connect",
+    "tv:duid": "node runner/tizen-cli.mjs duid",
+    "tv:deploy": "node runner/tizen-cli.mjs deploy",
+    "build:wgt": "node runner/tizen-cli.mjs build",
+    "store:prepare": "node runner/tizen-cli.mjs store:prepare",
+    "store:open": "node runner/tizen-cli.mjs store:open",
     "test": "node --test tests/*.test.mjs"
   }
 }

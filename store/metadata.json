@@ -1,0 +1,31 @@
+{
+  "appName": "JW Video",
+  "packageId": "videotek01",
+  "appId": "videotek01.JWVideo",
+  "version": "1.0.0",
+  "category": "Video",
+  "ageRating": "All",
+  "price": "Free",
+  "requiresLogin": false,
+  "requiresInternet": true,
+  "streamingOnly": true,
+  "requiredTizenVersion": "5.5",
+  "privileges": [
+    "http://tizen.org/privilege/internet",
+    "http://tizen.org/privilege/tv.inputdevice"
+  ],
+  "localizations": {
+    "ru": {
+      "title": "JW Video",
+      "shortDescription": "Удобный минималистичный стриминг свободнодоступных видео с пульта Smart TV — выбор языка, качества и субтитров."
+    },
+    "en": {
+      "title": "JW Video",
+      "shortDescription": "Minimalist Smart TV streaming player for browsing and watching publicly available videos with remote control, language, quality, and subtitle selection."
+    },
+    "uk": {
+      "title": "JW Video",
+      "shortDescription": "Мінімалістичний стрімінг вільнодоступних відео на Smart TV — навігація з пульта, вибір мови, якості та субтитрів."
+    }
+  }
+}
