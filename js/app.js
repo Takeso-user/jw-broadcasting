@@ -175,7 +175,7 @@ class JWVideoTVApp {
     const current = this.viewStack[this.viewStack.length - 1];
     if (!current) return;
     current.scrollTop = this.contentRoot.scrollTop;
-    const active = document.activeElement;
+    const active = this.nav.currentFocused || document.activeElement;
     if (active && this.contentRoot.contains(active) && active.dataset.focusId) {
       current.focusId = active.dataset.focusId;
     }
@@ -243,14 +243,14 @@ class JWVideoTVApp {
   }
 
   openExitModal() {
-    this.lastFocusBeforeModal = document.activeElement;
+    this.lastFocusBeforeModal = this.nav.currentFocused || document.activeElement;
     this.activeModal = "exit";
     this.modalTitle.textContent = "Выйти из JW Video?";
     this.modalSearchWrap.hidden = true;
     this.modalList.innerHTML = `
       <div class="modal-confirm-body">
         <p class="modal-confirm-text">Вы действительно хотите закрыть приложение?</p>
-        <div class="modal-confirm-actions">
+        <div class="modal-confirm-actions" data-row>
           <button type="button" class="pill-btn" id="exit-cancel-btn" data-focusable>Остаться</button>
           <button type="button" class="pill-btn primary" id="exit-confirm-btn" data-focusable>Выйти</button>
         </div>
@@ -354,7 +354,7 @@ class JWVideoTVApp {
               <span class="section-count">${data.categories.length}</span>
             </div>
           </div>
-          <div class="category-grid"></div>
+          <div class="category-grid" data-nav-section data-grid="4"></div>
         `;
         const grid = catSection.querySelector(".category-grid");
         data.categories.forEach((cat) => {
@@ -414,6 +414,7 @@ class JWVideoTVApp {
     // Category header + breadcrumb + actions
     const header = document.createElement("section");
     header.className = "cat-header";
+    header.dataset.scrollTop = "1";
     const crumbsHtml = (view.breadcrumb || [])
       .map((c) => `<span>${this._escape(c.title)}</span>`)
       .join('<span class="crumb-sep">›</span>');
@@ -424,7 +425,7 @@ class JWVideoTVApp {
           <h1 class="cat-title">${this._escape(cat.name)}</h1>
           ${cat.description ? `<p class="cat-desc">${this._escape(cat.description)}</p>` : ""}
         </div>
-        <div class="cat-actions" id="container-actions"></div>
+        <div class="cat-actions" id="container-actions" data-row data-nav-section></div>
       </div>
     `;
     frag.appendChild(header);
@@ -446,7 +447,7 @@ class JWVideoTVApp {
             <span class="section-count">${nestedContainers.length}</span>
           </div>
         </div>
-        <div class="category-grid"></div>
+        <div class="category-grid" data-nav-section data-grid="4"></div>
       `;
       const grid = subSection.querySelector(".category-grid");
       nestedContainers.forEach((sub) => grid.appendChild(this._buildCategoryCard(sub)));
@@ -546,6 +547,7 @@ class JWVideoTVApp {
     const frag = document.createDocumentFragment();
     const header = document.createElement("section");
     header.className = "cat-header";
+    header.dataset.scrollTop = "1";
     const crumbsHtml = (view.breadcrumb || [])
       .map((c) => `<span>${this._escape(c.title)}</span>`)
       .join('<span class="crumb-sep">›</span>');
@@ -557,7 +559,7 @@ class JWVideoTVApp {
           <h1 class="cat-title">${this._escape(cat.name)} <span class="cat-count">${totalCount}</span></h1>
           ${cat.description ? `<p class="cat-desc">${this._escape(cat.description)}</p>` : ""}
         </div>
-        <div class="cat-actions" id="leaf-actions"></div>
+        <div class="cat-actions" id="leaf-actions" data-row data-nav-section></div>
       </div>
     `;
     frag.appendChild(header);
@@ -578,6 +580,8 @@ class JWVideoTVApp {
     gridSection.className = "tv-section";
     const grid = document.createElement("div");
     grid.className = "video-grid";
+    grid.dataset.navSection = "";
+    grid.dataset.grid = "4";
     gridSection.appendChild(grid);
 
     const appendCards = (items, startIdx) => {
@@ -602,6 +606,7 @@ class JWVideoTVApp {
     if (pagination && videos.length < pagination.totalCount) {
       const moreWrap = document.createElement("div");
       moreWrap.className = "load-more-wrap";
+      moreWrap.dataset.navSection = "";
       const moreBtn = this._makePillBtn(
         `Загрузить ещё (${videos.length} из ${pagination.totalCount})`,
         false,
@@ -644,6 +649,8 @@ class JWVideoTVApp {
   _buildHeroSection({ eyebrow, media, compact = false, primaryLabel, onPrimary, secondaryLabel, onSecondary }) {
     const section = document.createElement("section");
     section.className = `hero-banner${compact ? " is-compact" : ""}`;
+    section.dataset.navSection = "";
+    section.dataset.scrollTop = "1";
     const imgUrl = getBestImage(media.images, true);
     const dur = media.durationFormattedHHMM || formatDuration(media.duration);
 
@@ -660,7 +667,7 @@ class JWVideoTVApp {
           ${dur ? `<span class="hero-chip">${this._escape(dur)}</span>` : ""}
           ${media.availableLanguages && media.availableLanguages.length ? `<span class="hero-chip">${media.availableLanguages.length} яз.</span>` : ""}
         </div>
-        <div class="hero-actions"></div>
+        <div class="hero-actions" data-row></div>
       </div>
     `;
 
@@ -689,9 +696,9 @@ class JWVideoTVApp {
           <h2 class="section-title">${this._escape(title)}</h2>
           <span class="section-count">${count}</span>
         </div>
-        <div class="section-actions"></div>
+        <div class="section-actions" data-row data-nav-section></div>
       </div>
-      <div class="video-rail" data-rail></div>
+      <div class="video-rail" data-rail data-nav-section></div>
     `;
 
     const actions = section.querySelector(".section-actions");
@@ -751,8 +758,7 @@ class JWVideoTVApp {
 
     card.innerHTML = `
       <div class="card-thumb">
-        ${thumb ? `<img src="${thumb}" alt="" loading="lazy">` : `<div class="card-fallback">${this._escape(media.title || "Видео")}</div>`}
-        <div class="card-play-overlay"><span>▶</span></div>
+        ${thumb ? `<img src="${thumb}" alt="" loading="lazy" decoding="async">` : `<div class="card-fallback">${this._escape(media.title || "Видео")}</div>`}
         ${dur ? `<span class="card-duration">${this._escape(dur)}</span>` : ""}
       </div>
       <div class="card-body">
@@ -773,7 +779,7 @@ class JWVideoTVApp {
     const thumb = getBestImage(cat.images, false);
     card.innerHTML = `
       <div class="cat-card-bg">
-        ${thumb ? `<img src="${thumb}" alt="" loading="lazy">` : ""}
+        ${thumb ? `<img src="${thumb}" alt="" loading="lazy" decoding="async">` : ""}
         <div class="cat-card-scrim"></div>
       </div>
       <div class="cat-card-label">
@@ -825,7 +831,7 @@ class JWVideoTVApp {
 
   openPlayer(playlist, startIndex = 0, contextTitle = "") {
     if (!playlist || !playlist.length) return;
-    this.lastFocusBeforePlayer = document.activeElement;
+    this.lastFocusBeforePlayer = this.nav.currentFocused || document.activeElement;
     this.player.open({
       playlist,
       startIndex,
@@ -846,7 +852,7 @@ class JWVideoTVApp {
   // ---- Modals (Global Language & Global Quality) ----
 
   openQualityModal() {
-    this.lastFocusBeforeModal = document.activeElement;
+    this.lastFocusBeforeModal = this.nav.currentFocused || document.activeElement;
     this.activeModal = "quality";
     this.modalTitle.textContent = "Качество стриминга по умолчанию";
     this.modalSearchWrap.hidden = true;
@@ -879,7 +885,7 @@ class JWVideoTVApp {
   }
 
   async openLanguageModal() {
-    this.lastFocusBeforeModal = document.activeElement;
+    this.lastFocusBeforeModal = this.nav.currentFocused || document.activeElement;
     this.activeModal = "language";
     this.modalTitle.textContent = "Выбор языка";
     this.modalSearchWrap.hidden = false;

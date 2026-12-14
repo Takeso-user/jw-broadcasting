@@ -47,7 +47,8 @@ describe("api.js pure helpers", () => {
       sqr: { lg: "https://img/sqr-lg.jpg" },
     };
     assert.equal(getBestImage(images, true), "https://img/pnr-xl.jpg");
-    assert.equal(getBestImage(images, false), "https://img/wss-lg.jpg");
+    // Cards prefer lightweight sm/md thumbnails for fast TV rendering
+    assert.equal(getBestImage(images, false), "https://img/wss-sm.jpg");
     assert.equal(getBestImage({ sqr: { sm: "https://img/only.jpg" } }, true), "https://img/only.jpg");
     assert.equal(getBestImage(null), null);
     assert.equal(getBestImage({}), null);

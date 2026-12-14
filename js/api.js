@@ -176,7 +176,9 @@ export function getBestImage(images, preferHero = false) {
   const order = preferHero
     ? ["pnr", "lsr", "wss", "lss", "sqr", "cvr", "pss"]
     : ["wss", "lsr", "lss", "pnr", "sqr", "cvr", "pss"];
-  const sizes = preferHero ? ["xl", "lg", "md", "sm", "xs"] : ["lg", "xl", "md", "sm", "xs"];
+  // Cards are ~360px wide: prefer sm/md (~600px) so ARMv7 Smart TVs avoid decoding
+  // 100+ MB of 1920px textures and repainting slowly on focus. Hero keeps lg/xl.
+  const sizes = preferHero ? ["lg", "xl", "md", "sm", "xs"] : ["sm", "md", "lg", "xs", "xl"];
 
   for (const key of order) {
     const group = images[key];

@@ -63,7 +63,7 @@ export class StreamingPlayer {
         <div id="player-toast" class="player-toast" hidden></div>
 
         <div id="player-hud" class="player-hud">
-          <div class="hud-top">
+          <div class="hud-top" data-row data-nav-section>
             <button type="button" class="hud-back-btn" id="hud-back-btn" data-focusable aria-label="Назад">
               <span class="icon">←</span>
               <span>Назад</span>
@@ -80,7 +80,7 @@ export class StreamingPlayer {
           </div>
 
           <div class="hud-bottom">
-            <div class="timeline-row">
+            <div class="timeline-row" data-nav-section>
               <span class="time-label" id="time-current">0:00</span>
               <div
                 id="timeline-bar"
@@ -102,7 +102,7 @@ export class StreamingPlayer {
               <span class="time-label" id="time-duration">0:00</span>
             </div>
 
-            <div class="controls-bar">
+            <div class="controls-bar" data-row data-nav-section>
               <div class="controls-group">
                 <button type="button" class="ctrl-btn" id="btn-prev" data-focusable title="Предыдущее видео">
                   <span class="ctrl-icon">⏮</span>
@@ -842,7 +842,7 @@ export class StreamingPlayer {
     }
 
     // Timeline scrubbing when timeline is focused
-    if (document.activeElement === this.timelineBar) {
+    if (this.nav.currentFocused === this.timelineBar || document.activeElement === this.timelineBar) {
       if (key === "ArrowLeft") {
         event.preventDefault();
         this.seekBy(-10);
