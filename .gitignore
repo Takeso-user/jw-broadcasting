@@ -1,5 +1,6 @@
 dist/
 .env
+RELEASE_STATE.md
 runner/config.local.json
 .DS_Store
 *.wgt

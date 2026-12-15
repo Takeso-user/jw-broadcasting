@@ -441,7 +441,7 @@ function prepareStoreRelease({ profile }) {
 
   console.log("\n--- Next Step: Upload to Samsung Apps TV Seller Office ---");
   console.log("Samsung does not provide a public REST upload API; upload your signed `.wgt` + `store/` assets in the portal:");
-  console.log("  Portal:      https://seller.samsungapps.com/  (Sign in with your Samsung / Google Developer account)");
+  console.log("  Portal:      https://seller.samsungapps.com/tv  (Sign in with your Samsung / Google Developer account)");
   console.log("  Package:     dist/*.wgt");
   console.log("  Icons:       store/icons/ (512x423 PNG, 1920x1080 FG PNG, 1920x1080 BG PNG)");
   console.log("  Screenshots: store/screenshots/ (4× 1920x1080 JPG < 500 KB)");
@@ -453,7 +453,7 @@ function prepareStoreRelease({ profile }) {
 }
 
 function openSellerOffice() {
-  const url = "https://seller.samsungapps.com/";
+  const url = "https://seller.samsungapps.com/tv";
   const opener = process.platform === "darwin" ? "open" : process.platform === "win32" ? "start" : "xdg-open";
   console.log(`Opening Samsung Apps TV Seller Office: ${url}`);
   spawnSync(opener, [url], { stdio: "inherit" });
