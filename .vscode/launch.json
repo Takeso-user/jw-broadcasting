@@ -1,0 +1,73 @@
+{
+  "version": "0.2.0",
+  "configurations": [
+    {
+      "name": "TV: Deploy & Launch on Samsung TV",
+      "type": "node",
+      "request": "launch",
+      "program": "${workspaceFolder}/runner/tizen-cli.mjs",
+      "args": ["deploy"],
+      "cwd": "${workspaceFolder}",
+      "console": "integratedTerminal",
+      "internalConsoleOptions": "neverOpen"
+    },
+    {
+      "name": "Emulator: 51\" Smart TV (Local Server)",
+      "type": "node",
+      "request": "launch",
+      "program": "${workspaceFolder}/runner/server.mjs",
+      "cwd": "${workspaceFolder}",
+      "console": "integratedTerminal",
+      "internalConsoleOptions": "neverOpen"
+    },
+    {
+      "name": "Store: Prepare Release & Build .wgt",
+      "type": "node",
+      "request": "launch",
+      "program": "${workspaceFolder}/runner/tizen-cli.mjs",
+      "args": ["store:prepare"],
+      "cwd": "${workspaceFolder}",
+      "console": "integratedTerminal",
+      "internalConsoleOptions": "neverOpen"
+    },
+    {
+      "name": "Store: Open Samsung TV Seller Office",
+      "type": "node",
+      "request": "launch",
+      "program": "${workspaceFolder}/runner/tizen-cli.mjs",
+      "args": ["store:open"],
+      "cwd": "${workspaceFolder}",
+      "console": "integratedTerminal",
+      "internalConsoleOptions": "neverOpen"
+    },
+    {
+      "name": "TV: Build & Sign .wgt Only",
+      "type": "node",
+      "request": "launch",
+      "program": "${workspaceFolder}/runner/tizen-cli.mjs",
+      "args": ["build"],
+      "cwd": "${workspaceFolder}",
+      "console": "integratedTerminal",
+      "internalConsoleOptions": "neverOpen"
+    },
+    {
+      "name": "TV: Connect & Get DUID",
+      "type": "node",
+      "request": "launch",
+      "program": "${workspaceFolder}/runner/tizen-cli.mjs",
+      "args": ["duid"],
+      "cwd": "${workspaceFolder}",
+      "console": "integratedTerminal",
+      "internalConsoleOptions": "neverOpen"
+    },
+    {
+      "name": "Tests: Run All Automated Tests",
+      "type": "node",
+      "request": "launch",
+      "runtimeArgs": ["--test", "tests/*.test.mjs"],
+      "cwd": "${workspaceFolder}",
+      "console": "integratedTerminal",
+      "internalConsoleOptions": "neverOpen"
+    }
+  ]
+}
