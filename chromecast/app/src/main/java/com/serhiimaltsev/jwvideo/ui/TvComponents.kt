@@ -1,0 +1,792 @@
+package com.serhiimaltsev.jwvideo.ui
+
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.serhiimaltsev.jwvideo.data.CategoryItem
+import com.serhiimaltsev.jwvideo.data.ImageLoader
+import com.serhiimaltsev.jwvideo.data.MediaItem
+import com.serhiimaltsev.jwvideo.data.formatDuration
+import com.serhiimaltsev.jwvideo.data.getBestImage
+
+@Composable
+fun NetworkImage(
+    url: String?,
+    imageLoader: ImageLoader,
+    modifier: Modifier = Modifier,
+    maxWidthPx: Int = 640,
+    contentScale: ContentScale = ContentScale.Crop,
+    fallbackTitle: String? = null,
+) {
+    var bitmap by remember(url, maxWidthPx) { mutableStateOf<ImageBitmap?>(null) }
+
+    LaunchedEffect(url, maxWidthPx) {
+        bitmap = imageLoader.load(url, maxWidthPx)
+    }
+
+    if (bitmap != null) {
+        Image(
+            bitmap = bitmap!!,
+            contentDescription = null,
+            contentScale = contentScale,
+            modifier = modifier,
+        )
+    } else {
+        Box(
+            modifier = modifier.background(TvColors.BgCard),
+            contentAlignment = Alignment.Center,
+        ) {
+            if (!fallbackTitle.isNullOrBlank()) {
+                Text(
+                    text = fallbackTitle,
+                    color = TvColors.TextSecondary,
+                    fontSize = 13.sp,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.padding(12.dp),
+                )
+            }
+        }
+    }
+}
+
+@Composable
+fun TvPillButton(
+    text: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    primary: Boolean = false,
+    enabled: Boolean = true,
+    compact: Boolean = false,
+    focusRequester: FocusRequester? = null,
+) {
+    var isFocused by remember { mutableStateOf(false) }
+    val shape = RoundedCornerShape(TvDimens.PillCorner)
+    val bgColor = when {
+        !enabled -> Color(0x14FFFFFF)
+        isFocused -> TvColors.Accent
+        primary -> Color(0xFFD0D7E3)
+        else -> Color(0x1FFFFFFF)
+    }
+    val textColor = when {
+        !enabled -> TvColors.TextMuted
+        isFocused || primary -> TvColors.AccentInk
+        else -> TvColors.TextPrimary
+    }
+    val border = if (isFocused) {
+        BorderStroke(2.5.dp, TvColors.FocusRing)
+    } else {
+        BorderStroke(1.dp, if (primary) Color.Transparent else TvColors.BorderStrong)
+    }
+
+    Surface(
+        modifier = modifier
+            .then(if (focusRequester != null) Modifier.focusRequester(focusRequester) else Modifier)
+            .onFocusChanged { isFocused = it.isFocused }
+            .clip(shape)
+            .clickable(
+                enabled = enabled,
+                interactionSource = remember { MutableInteractionSource() },
+                indication = null,
+                onClick = onClick,
+            ),
+        shape = shape,
+        color = bgColor,
+        border = border,
+    ) {
+        Text(
+            text = text,
+            color = textColor,
+            fontSize = if (compact) 13.sp else 15.sp,
+            fontWeight = if (primary || isFocused) FontWeight.SemiBold else FontWeight.Medium,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.padding(
+                horizontal = if (compact) 14.dp else 20.dp,
+                vertical = if (compact) 8.dp else 11.dp,
+            ),
+        )
+    }
+}
+
+@Composable
+fun TvTopBar(
+    canGoBack: Boolean,
+    activeTab: String,
+    qualityLabel: String,
+    languageLabel: String,
+    onBack: () -> Unit,
+    onHome: () -> Unit,
+    onLatest: () -> Unit,
+    onCategories: () -> Unit,
+    onQualityClick: () -> Unit,
+    onLanguageClick: () -> Unit,
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(TvDimens.TopBarHeight)
+            .background(Color(0xF508090C))
+            .padding(horizontal = TvDimens.SafeHorizontal),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.SpaceBetween,
+    ) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(14.dp),
+        ) {
+            if (canGoBack) {
+                TvPillButton(
+                    text = "←",
+                    onClick = onBack,
+                    compact = true,
+                )
+            }
+
+            // Neutral monochrome play-circle brand mark
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                modifier = Modifier.padding(end = 8.dp),
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(34.dp)
+                        .clip(CircleShape)
+                        .background(Color(0x17FFFFFF))
+                        .border(1.dp, TvColors.BorderStrong, CircleShape),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Canvas(modifier = Modifier.size(14.dp)) {
+                        val path = Path().apply {
+                            moveTo(size.width * 0.25f, size.height * 0.15f)
+                            lineTo(size.width * 0.88f, size.height * 0.50f)
+                            lineTo(size.width * 0.25f, size.height * 0.85f)
+                            close()
+                        }
+                        drawPath(path = path, color = TvColors.TextPrimary)
+                    }
+                }
+                Text(
+                    text = "JW Video",
+                    color = TvColors.TextPrimary,
+                    fontSize = 18.sp,
+                    fontWeight = FontWeight.SemiBold,
+                )
+            }
+
+            TvNavTab("Главная", active = activeTab == "home", onClick = onHome)
+            TvNavTab("Новые видео", active = activeTab == "latest", onClick = onLatest)
+            TvNavTab("Категории", active = activeTab == "categories", onClick = onCategories)
+        }
+
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            TvChipButton(prefix = "HD", label = qualityLabel, onClick = onQualityClick)
+            TvChipButton(prefix = "🌐", label = languageLabel, onClick = onLanguageClick)
+        }
+    }
+}
+
+@Composable
+private fun TvNavTab(
+    label: String,
+    active: Boolean,
+    onClick: () -> Unit,
+) {
+    var isFocused by remember { mutableStateOf(false) }
+    val shape = RoundedCornerShape(TvDimens.PillCorner)
+    val bg = when {
+        isFocused -> TvColors.Accent
+        active -> Color(0x22FFFFFF)
+        else -> Color.Transparent
+    }
+    val textColor = if (isFocused) TvColors.AccentInk else TvColors.TextPrimary
+
+    Box(
+        modifier = Modifier
+            .onFocusChanged { isFocused = it.isFocused }
+            .clip(shape)
+            .background(bg)
+            .then(
+                if (isFocused) Modifier.border(2.dp, TvColors.FocusRing, shape) else Modifier,
+            )
+            .clickable(
+                interactionSource = remember { MutableInteractionSource() },
+                indication = null,
+                onClick = onClick,
+            )
+            .padding(horizontal = 16.dp, vertical = 9.dp),
+    ) {
+        Text(
+            text = label,
+            color = textColor,
+            fontSize = 15.sp,
+            fontWeight = if (active || isFocused) FontWeight.SemiBold else FontWeight.Medium,
+            maxLines = 1,
+        )
+    }
+}
+
+@Composable
+private fun TvChipButton(
+    prefix: String,
+    label: String,
+    onClick: () -> Unit,
+) {
+    var isFocused by remember { mutableStateOf(false) }
+    val shape = RoundedCornerShape(TvDimens.PillCorner)
+    val bg = if (isFocused) TvColors.Accent else Color(0x14FFFFFF)
+    val textColor = if (isFocused) TvColors.AccentInk else TvColors.TextPrimary
+
+    Row(
+        modifier = Modifier
+            .onFocusChanged { isFocused = it.isFocused }
+            .clip(shape)
+            .background(bg)
+            .border(
+                width = if (isFocused) 2.5.dp else 1.dp,
+                color = if (isFocused) TvColors.FocusRing else TvColors.BorderStrong,
+                shape = shape,
+            )
+            .clickable(
+                interactionSource = remember { MutableInteractionSource() },
+                indication = null,
+                onClick = onClick,
+            )
+            .padding(horizontal = 14.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Text(
+            text = prefix,
+            color = if (isFocused) TvColors.AccentInk else TvColors.TextSecondary,
+            fontSize = 12.sp,
+            fontWeight = FontWeight.Bold,
+        )
+        Text(
+            text = label,
+            color = textColor,
+            fontSize = 14.sp,
+            fontWeight = FontWeight.Medium,
+            maxLines = 1,
+        )
+    }
+}
+
+@Composable
+fun TvHeroBanner(
+    eyebrow: String,
+    media: MediaItem,
+    imageLoader: ImageLoader,
+    primaryLabel: String,
+    onPrimary: () -> Unit,
+    secondaryLabel: String? = null,
+    onSecondary: (() -> Unit)? = null,
+    compact: Boolean = false,
+    primaryFocusRequester: FocusRequester? = null,
+) {
+    val imgUrl = getBestImage(media.images, preferHero = true)
+    val dur = media.durationFormattedHHMM?.takeIf { it.isNotBlank() } ?: formatDuration(media.duration)
+    val langCount = media.availableLanguages?.size ?: 0
+    val bannerHeight: Dp = if (compact) 250.dp else 330.dp
+
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = TvDimens.SafeHorizontal)
+            .height(bannerHeight)
+            .clip(RoundedCornerShape(18.dp))
+            .background(TvColors.BgElevated)
+            .border(1.dp, TvColors.Border, RoundedCornerShape(18.dp)),
+    ) {
+        NetworkImage(
+            url = imgUrl,
+            imageLoader = imageLoader,
+            maxWidthPx = 1280,
+            modifier = Modifier.fillMaxSize(),
+        )
+
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(
+                    Brush.horizontalGradient(
+                        colors = listOf(
+                            Color(0xEE08090C),
+                            Color(0xB308090C),
+                            Color(0x3308090C),
+                        ),
+                    ),
+                ),
+        )
+
+        Column(
+            modifier = Modifier
+                .align(Alignment.BottomStart)
+                .padding(28.dp)
+                .fillMaxWidth(0.70f),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            Text(
+                text = eyebrow.uppercase(),
+                color = TvColors.TextSecondary,
+                fontSize = 12.sp,
+                fontWeight = FontWeight.SemiBold,
+                letterSpacing = 1.2.sp,
+            )
+            Text(
+                text = media.title.orEmpty(),
+                color = TvColors.TextPrimary,
+                fontSize = if (compact) 26.sp else 32.sp,
+                fontWeight = FontWeight.Bold,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                HeroMetaChip("Стриминг HD")
+                if (dur.isNotBlank()) HeroMetaChip(dur)
+                if (langCount > 0) HeroMetaChip("$langCount яз.")
+            }
+            Spacer(modifier = Modifier.height(4.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                TvPillButton(
+                    text = primaryLabel,
+                    onClick = onPrimary,
+                    primary = true,
+                    focusRequester = primaryFocusRequester,
+                )
+                if (!secondaryLabel.isNullOrBlank() && onSecondary != null) {
+                    TvPillButton(
+                        text = secondaryLabel,
+                        onClick = onSecondary,
+                        primary = false,
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun HeroMetaChip(text: String) {
+    Box(
+        modifier = Modifier
+            .clip(RoundedCornerShape(8.dp))
+            .background(Color(0x26FFFFFF))
+            .padding(horizontal = 10.dp, vertical = 4.dp),
+    ) {
+        Text(
+            text = text,
+            color = TvColors.TextPrimary,
+            fontSize = 12.sp,
+            fontWeight = FontWeight.Medium,
+        )
+    }
+}
+
+@Composable
+fun TvVideoRailSection(
+    title: String,
+    totalCount: Int,
+    videos: List<MediaItem>,
+    imageLoader: ImageLoader,
+    onPlayVideo: (Int) -> Unit,
+    onPlayAll: (() -> Unit)? = null,
+    onShuffle: (() -> Unit)? = null,
+    onSeeAll: (() -> Unit)? = null,
+) {
+    Column(
+        modifier = Modifier.fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = TvDimens.SafeHorizontal),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                Text(
+                    text = title,
+                    color = TvColors.TextPrimary,
+                    fontSize = 20.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Box(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(TvDimens.PillCorner))
+                        .background(Color(0x16FFFFFF))
+                        .padding(horizontal = 9.dp, vertical = 2.dp),
+                ) {
+                    Text(
+                        text = totalCount.toString(),
+                        color = TvColors.TextSecondary,
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.SemiBold,
+                    )
+                }
+            }
+
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                if (onPlayAll != null) {
+                    TvPillButton("▶ Все", onClick = onPlayAll, compact = true)
+                }
+                if (onShuffle != null) {
+                    TvPillButton("🔀 Случайно", onClick = onShuffle, compact = true)
+                }
+                if (onSeeAll != null) {
+                    TvPillButton("Смотреть все →", onClick = onSeeAll, compact = true)
+                }
+            }
+        }
+
+        LazyRow(
+            contentPadding = PaddingValues(horizontal = TvDimens.SafeHorizontal),
+            horizontalArrangement = Arrangement.spacedBy(16.dp),
+        ) {
+            itemsIndexed(
+                items = videos,
+                key = { idx, item -> "${item.languageAgnosticNaturalKey ?: item.guid ?: item.title}_$idx" },
+            ) { index, media ->
+                TvVideoCard(
+                    media = media,
+                    imageLoader = imageLoader,
+                    onClick = { onPlayVideo(index) },
+                    modifier = Modifier.width(236.dp),
+                )
+            }
+            if (onSeeAll != null) {
+                item(key = "see_all_card") {
+                    TvSeeAllCard(
+                        count = totalCount,
+                        onClick = onSeeAll,
+                        modifier = Modifier.width(200.dp),
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun TvVideoCard(
+    media: MediaItem,
+    imageLoader: ImageLoader,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    var isFocused by remember { mutableStateOf(false) }
+    val shape = RoundedCornerShape(TvDimens.CardCorner)
+    val thumb = getBestImage(media.images, preferHero = false)
+    val dur = media.durationFormattedHHMM?.takeIf { it.isNotBlank() } ?: formatDuration(media.duration)
+
+    Column(
+        modifier = modifier
+            .onFocusChanged { isFocused = it.isFocused }
+            .clip(shape)
+            .background(if (isFocused) TvColors.BgSurface else TvColors.BgCard)
+            .border(
+                width = if (isFocused) 3.dp else 1.dp,
+                color = if (isFocused) TvColors.FocusRing else TvColors.Border,
+                shape = shape,
+            )
+            .clickable(
+                interactionSource = remember { MutableInteractionSource() },
+                indication = null,
+                onClick = onClick,
+            ),
+    ) {
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .aspectRatio(16f / 9f)
+                .background(Color(0xFF0E1016)),
+        ) {
+            NetworkImage(
+                url = thumb,
+                imageLoader = imageLoader,
+                maxWidthPx = 560,
+                fallbackTitle = media.title ?: "Видео",
+                modifier = Modifier.fillMaxSize(),
+            )
+            if (dur.isNotBlank()) {
+                Box(
+                    modifier = Modifier
+                        .align(Alignment.BottomEnd)
+                        .padding(8.dp)
+                        .clip(RoundedCornerShape(6.dp))
+                        .background(Color(0xCC08090C))
+                        .padding(horizontal = 7.dp, vertical = 3.dp),
+                ) {
+                    Text(
+                        text = dur,
+                        color = TvColors.TextPrimary,
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.SemiBold,
+                    )
+                }
+            }
+        }
+
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(60.dp)
+                .padding(horizontal = 12.dp, vertical = 10.dp),
+        ) {
+            Text(
+                text = media.title ?: "Видео",
+                color = TvColors.TextPrimary,
+                fontSize = 14.sp,
+                fontWeight = if (isFocused) FontWeight.SemiBold else FontWeight.Medium,
+                lineHeight = 18.sp,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+    }
+}
+
+@Composable
+private fun TvSeeAllCard(
+    count: Int,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    var isFocused by remember { mutableStateOf(false) }
+    val shape = RoundedCornerShape(TvDimens.CardCorner)
+
+    Box(
+        modifier = modifier
+            .height(192.dp)
+            .onFocusChanged { isFocused = it.isFocused }
+            .clip(shape)
+            .background(if (isFocused) TvColors.BgSurface else TvColors.BgCard)
+            .border(
+                width = if (isFocused) 3.dp else 1.dp,
+                color = if (isFocused) TvColors.FocusRing else TvColors.BorderStrong,
+                shape = shape,
+            )
+            .clickable(
+                interactionSource = remember { MutableInteractionSource() },
+                indication = null,
+                onClick = onClick,
+            ),
+        contentAlignment = Alignment.Center,
+    ) {
+        Column(
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            Text(text = "→", color = TvColors.TextPrimary, fontSize = 24.sp, fontWeight = FontWeight.Bold)
+            Text(text = "Смотреть все", color = TvColors.TextPrimary, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+            Text(text = "$count видео", color = TvColors.TextSecondary, fontSize = 12.sp)
+        }
+    }
+}
+
+@Composable
+fun TvCategoryCard(
+    category: CategoryItem,
+    imageLoader: ImageLoader,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    var isFocused by remember { mutableStateOf(false) }
+    val shape = RoundedCornerShape(TvDimens.CardCorner)
+    val thumb = getBestImage(category.images, preferHero = false)
+
+    Box(
+        modifier = modifier
+            .aspectRatio(16f / 9f)
+            .onFocusChanged { isFocused = it.isFocused }
+            .clip(shape)
+            .background(TvColors.BgCard)
+            .border(
+                width = if (isFocused) 3.dp else 1.dp,
+                color = if (isFocused) TvColors.FocusRing else TvColors.Border,
+                shape = shape,
+            )
+            .clickable(
+                interactionSource = remember { MutableInteractionSource() },
+                indication = null,
+                onClick = onClick,
+            ),
+    ) {
+        NetworkImage(
+            url = thumb,
+            imageLoader = imageLoader,
+            maxWidthPx = 560,
+            modifier = Modifier.fillMaxSize(),
+        )
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(
+                    Brush.verticalGradient(
+                        colors = listOf(Color(0x2208090C), Color(0xDE08090C)),
+                    ),
+                ),
+        )
+        Text(
+            text = category.name ?: category.key,
+            color = TvColors.TextPrimary,
+            fontSize = 16.sp,
+            fontWeight = FontWeight.SemiBold,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier
+                .align(Alignment.BottomStart)
+                .padding(14.dp),
+        )
+    }
+}
+
+@Composable
+fun TvLoadingScreen(message: String) {
+    Box(
+        modifier = Modifier.fillMaxSize(),
+        contentAlignment = Alignment.Center,
+    ) {
+        Column(
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(16.dp),
+        ) {
+            CircularProgressIndicator(
+                color = TvColors.Accent,
+                strokeWidth = 3.dp,
+                modifier = Modifier.size(44.dp),
+            )
+            Text(
+                text = message,
+                color = TvColors.TextSecondary,
+                fontSize = 16.sp,
+            )
+        }
+    }
+}
+
+@Composable
+fun TvErrorScreen(
+    message: String,
+    onRetry: () -> Unit,
+) {
+    val retryFocus = remember { FocusRequester() }
+    LaunchedEffect(Unit) {
+        runCatching { retryFocus.requestFocus() }
+    }
+
+    Box(
+        modifier = Modifier.fillMaxSize(),
+        contentAlignment = Alignment.Center,
+    ) {
+        Column(
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(14.dp),
+            modifier = Modifier.padding(horizontal = 48.dp),
+        ) {
+            Text(
+                text = "Ошибка загрузки",
+                color = TvColors.TextPrimary,
+                fontSize = 24.sp,
+                fontWeight = FontWeight.SemiBold,
+            )
+            Text(
+                text = message,
+                color = TvColors.TextSecondary,
+                fontSize = 15.sp,
+            )
+            Spacer(modifier = Modifier.height(6.dp))
+            TvPillButton(
+                text = "Повторить",
+                onClick = onRetry,
+                primary = true,
+                focusRequester = retryFocus,
+            )
+        }
+    }
+}
+
+@Composable
+fun TvOfflineBanner(modifier: Modifier = Modifier) {
+    Row(
+        modifier = modifier
+            .clip(RoundedCornerShape(TvDimens.PillCorner))
+            .background(Color(0xEB1A1114))
+            .border(1.dp, TvColors.Danger, RoundedCornerShape(TvDimens.PillCorner))
+            .padding(horizontal = 16.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        Box(
+            modifier = Modifier
+                .size(10.dp)
+                .clip(CircleShape)
+                .background(TvColors.Danger),
+        )
+        Text(
+            text = "Нет подключения к интернету. Проверьте настройки сети.",
+            color = TvColors.TextPrimary,
+            fontSize = 13.sp,
+            fontWeight = FontWeight.Medium,
+        )
+    }
+}

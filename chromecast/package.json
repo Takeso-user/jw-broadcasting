@@ -1,0 +1,20 @@
+{
+  "name": "jw-video-chromecast",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Minimalist Streaming Video Library (JW Video) for Chromecast with Google TV / Android TV + Google Play Release Runner",
+  "scripts": {
+    "keystore:init": "node runner/chromecast-cli.mjs keystore:init",
+    "build:debug": "node runner/chromecast-cli.mjs build:debug",
+    "build:aab": "node runner/chromecast-cli.mjs build:aab",
+    "build:release": "node runner/chromecast-cli.mjs build:release",
+    "tv:connect": "node runner/chromecast-cli.mjs connect",
+    "tv:deploy": "node runner/chromecast-cli.mjs deploy",
+    "store:prepare": "node runner/chromecast-cli.mjs store:prepare",
+    "store:open": "node runner/chromecast-cli.mjs store:open",
+    "test:unit": "node runner/chromecast-cli.mjs test:unit",
+    "test:release": "node --test tests/*.test.mjs",
+    "test": "node runner/chromecast-cli.mjs test"
+  }
+}

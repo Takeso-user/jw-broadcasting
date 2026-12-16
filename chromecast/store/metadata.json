@@ -1,0 +1,33 @@
+{
+  "appName": "JW Video",
+  "applicationId": "com.serhiimaltsev.jwvideo",
+  "versionCode": 1,
+  "versionName": "1.0.0",
+  "minSdk": 24,
+  "targetSdk": 36,
+  "category": "VIDEO_PLAYERS",
+  "ageRating": "Everyone",
+  "price": "Free",
+  "requiresLogin": false,
+  "requiresInternet": true,
+  "streamingOnly": true,
+  "formFactors": ["TV"],
+  "permissions": [
+    "android.permission.INTERNET",
+    "android.permission.ACCESS_NETWORK_STATE"
+  ],
+  "localizations": {
+    "ru": {
+      "title": "JW Video",
+      "shortDescription": "Стриминг видеотеки на Chromecast и Google TV — язык, качество, субтитры."
+    },
+    "en": {
+      "title": "JW Video",
+      "shortDescription": "Minimalist video streaming for Chromecast & Google TV: quality & subtitles."
+    },
+    "uk": {
+      "title": "JW Video",
+      "shortDescription": "Мінімалістичний стрімінг відео для Chromecast та Google TV з субтитрами."
+    }
+  }
+}

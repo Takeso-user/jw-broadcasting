@@ -2,16 +2,22 @@
   "version": "2.0.0",
   "tasks": [
     {
-      "label": "Start 51\" Smart TV Emulator",
+      "label": "Tizen: Start 51\" Smart TV Emulator",
       "type": "npm",
       "script": "start",
+      "options": {
+        "cwd": "${workspaceFolder}/tizen"
+      },
       "isBackground": true,
       "problemMatcher": []
     },
     {
-      "label": "Deploy to Samsung TV",
+      "label": "Tizen: Deploy to Samsung TV",
       "type": "npm",
       "script": "tv:deploy",
+      "options": {
+        "cwd": "${workspaceFolder}/tizen"
+      },
       "group": {
         "kind": "build",
         "isDefault": true
@@ -19,18 +25,60 @@
       "problemMatcher": []
     },
     {
-      "label": "Prepare Store Release",
+      "label": "Tizen: Prepare Store Release",
       "type": "npm",
       "script": "store:prepare",
+      "options": {
+        "cwd": "${workspaceFolder}/tizen"
+      },
       "problemMatcher": []
     },
     {
-      "label": "Run Automated Tests",
+      "label": "Tizen: Run Automated Tests",
       "type": "npm",
       "script": "test",
+      "options": {
+        "cwd": "${workspaceFolder}/tizen"
+      },
       "group": {
         "kind": "test",
         "isDefault": true
+      },
+      "problemMatcher": []
+    },
+    {
+      "label": "Chromecast: Deploy to Chromecast (ADB)",
+      "type": "npm",
+      "script": "tv:deploy",
+      "options": {
+        "cwd": "${workspaceFolder}/chromecast"
+      },
+      "problemMatcher": []
+    },
+    {
+      "label": "Chromecast: Build Signed Release (.aab + .apk)",
+      "type": "npm",
+      "script": "build:release",
+      "options": {
+        "cwd": "${workspaceFolder}/chromecast"
+      },
+      "problemMatcher": []
+    },
+    {
+      "label": "Chromecast: Prepare Google Play Release",
+      "type": "npm",
+      "script": "store:prepare",
+      "options": {
+        "cwd": "${workspaceFolder}/chromecast"
+      },
+      "problemMatcher": []
+    },
+    {
+      "label": "Chromecast: Run Automated Tests",
+      "type": "npm",
+      "script": "test",
+      "options": {
+        "cwd": "${workspaceFolder}/chromecast"
       },
       "problemMatcher": []
     }
