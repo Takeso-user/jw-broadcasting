@@ -87,4 +87,20 @@ describe("Google Play Console (Android TV / Chromecast) release & packaging", ()
     assert.equal(manifest.includes("WRITE_EXTERNAL_STORAGE"), false);
     assert.equal(manifest.includes("READ_EXTERNAL_STORAGE"), false);
   });
+
+  it("uses blockFocusWhen without propagating canFocus=true to LazyColumn containers", () => {
+    const mainActivity = fs.readFileSync(
+      path.join(ROOT_DIR, "app", "src", "main", "java", "pl", "sergiuszmalcew", "jwvideo", "MainActivity.kt"),
+      "utf8"
+    );
+    const playerScreen = fs.readFileSync(
+      path.join(ROOT_DIR, "app", "src", "main", "java", "pl", "sergiuszmalcew", "jwvideo", "ui", "PlayerScreen.kt"),
+      "utf8"
+    );
+
+    assert.ok(mainActivity.includes(".blockFocusWhen(!catalogInteractive)"));
+    assert.ok(playerScreen.includes(".blockFocusWhen(activeDrawer != null)"));
+    assert.equal(/\.focusProperties\s*\{\s*canFocus\s*=\s*catalogInteractive/.test(mainActivity), false);
+    assert.equal(/\.focusProperties\s*\{\s*canFocus\s*=\s*activeDrawer\s*==\s*null/.test(playerScreen), false);
+  });
 });

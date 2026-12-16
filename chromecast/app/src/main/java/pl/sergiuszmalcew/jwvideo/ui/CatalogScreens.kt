@@ -9,25 +9,31 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusProperties
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.launch
 import pl.sergiuszmalcew.jwvideo.data.CategoryItem
 import pl.sergiuszmalcew.jwvideo.data.ImageLoader
 import pl.sergiuszmalcew.jwvideo.data.MediaItem
@@ -37,11 +43,12 @@ fun HomeCatalogContent(
     state: ScreenContentState.HomeLoaded,
     imageLoader: ImageLoader,
     scrollToCategoriesTick: Int,
+    firstContentFocus: FocusRequester = remember { FocusRequester() },
     onOpenPlayer: (List<MediaItem>, Int, String) -> Unit,
     onOpenCategory: (String, String) -> Unit,
 ) {
     val listState = rememberLazyListState()
-    val heroFocus = remember { FocusRequester() }
+    val firstCategoryFocus = remember { FocusRequester() }
     val data = state.data
     val featured = data.featuredVideos.firstOrNull() ?: data.latestVideos.firstOrNull()
     val featuredTitle = data.featuredCategory?.name ?: "ИЗБРАННОЕ"
@@ -49,13 +56,16 @@ fun HomeCatalogContent(
     val categoryRows = remember(data.categories) { data.categories.chunked(4) }
 
     LaunchedEffect(Unit) {
-        runCatching { heroFocus.requestFocus() }
+        withFrameNanos { }
+        runCatching { firstContentFocus.requestFocus() }
     }
 
     LaunchedEffect(scrollToCategoriesTick) {
         if (scrollToCategoriesTick > 0 && categoryRows.isNotEmpty()) {
             val targetIdx = (if (featured != null) 1 else 0) + (if (data.latestVideos.isNotEmpty()) 1 else 0)
             listState.animateScrollToItem(targetIdx)
+            withFrameNanos { }
+            runCatching { firstCategoryFocus.requestFocus() }
         }
     }
 
@@ -79,7 +89,7 @@ fun HomeCatalogContent(
                     onSecondary = {
                         onOpenPlayer(PlayerLogic.shufflePlaylist(state.watchAllQueue), 0, "Непрерывный просмотр")
                     },
-                    primaryFocusRequester = heroFocus,
+                    primaryFocusRequester = firstContentFocus,
                 )
             }
         }
@@ -97,6 +107,7 @@ fun HomeCatalogContent(
                         onOpenPlayer(PlayerLogic.shufflePlaylist(data.latestVideos), 0, "$latestTitle · Случайно")
                     },
                     onSeeAll = { onOpenCategory("LatestVideos", latestTitle) },
+                    firstCardFocusRequester = if (featured == null) firstContentFocus else null,
                 )
             }
         }
@@ -105,11 +116,20 @@ fun HomeCatalogContent(
             item(key = "home_categories_header") {
                 SectionHeaderRow(title = "Категории видео", count = data.categories.size)
             }
-            items(categoryRows, key = { row -> row.joinToString("_") { it.key } }) { row ->
+            itemsIndexed(
+                items = categoryRows,
+                key = { _, row -> row.joinToString("_") { it.key } },
+            ) { rowIndex, row ->
                 CategoryGridRow(
                     categories = row,
                     imageLoader = imageLoader,
                     onOpenCategory = onOpenCategory,
+                    firstCardFocusRequester = when {
+                        rowIndex == 0 && scrollToCategoriesTick > 0 -> firstCategoryFocus
+                        rowIndex == 0 && featured == null && data.latestVideos.isEmpty() -> firstContentFocus
+                        rowIndex == 0 -> firstCategoryFocus
+                        else -> null
+                    },
                 )
             }
         }
@@ -120,14 +140,48 @@ fun HomeCatalogContent(
 fun ContainerCategoryContent(
     state: ScreenContentState.ContainerCategoryLoaded,
     imageLoader: ImageLoader,
+    firstContentFocus: FocusRequester = remember(state.category.key) { FocusRequester() },
     onOpenPlayer: (List<MediaItem>, Int, String) -> Unit,
     onOpenCategory: (String, String) -> Unit,
 ) {
+    val listState = rememberLazyListState()
+    val scope = rememberCoroutineScope()
     val cat = state.category
     val catTitle = cat.name ?: cat.key
     val nestedRows = remember(state.nestedContainers) { state.nestedContainers.chunked(4) }
+    val hasHeaderActions = state.combinedQueue.isNotEmpty()
+    val hasFeaturedHero = state.featuredSubCategory != null && state.featuredVideos.isNotEmpty()
+    val initialTarget = remember(
+        hasFeaturedHero,
+        nestedRows.size,
+        state.rails.size,
+        hasHeaderActions,
+    ) {
+        TvFocusLogic.resolveContainerInitialTarget(
+            hasFeaturedHero = hasFeaturedHero,
+            hasNestedContainers = nestedRows.isNotEmpty(),
+            hasRailVideos = state.rails.any { it.videos.isNotEmpty() },
+            hasHeaderActions = hasHeaderActions,
+        )
+    }
+
+    LaunchedEffect(cat.key, initialTarget) {
+        if (initialTarget != CatalogInitialTarget.NONE) {
+            withFrameNanos { }
+            runCatching { firstContentFocus.requestFocus() }
+        }
+    }
+
+    val scrollHeaderTop: () -> Unit = {
+        scope.launch {
+            if (listState.firstVisibleItemIndex > 0 || listState.firstVisibleItemScrollOffset > 0) {
+                listState.animateScrollToItem(0)
+            }
+        }
+    }
 
     LazyColumn(
+        state = listState,
         modifier = Modifier.fillMaxSize(),
         contentPadding = PaddingValues(top = 12.dp, bottom = 48.dp),
         verticalArrangement = Arrangement.spacedBy(24.dp),
@@ -138,7 +192,9 @@ fun ContainerCategoryContent(
                 title = catTitle,
                 description = cat.description,
                 count = null,
-                hasActions = state.combinedQueue.isNotEmpty(),
+                hasActions = hasHeaderActions,
+                primaryFocusRequester = if (initialTarget == CatalogInitialTarget.HEADER_PLAY_ALL) firstContentFocus else null,
+                onHeaderFocused = scrollHeaderTop,
                 onPlayAll = { onOpenPlayer(state.combinedQueue, 0, catTitle) },
                 onShuffle = {
                     onOpenPlayer(PlayerLogic.shufflePlaylist(state.combinedQueue), 0, "$catTitle · Случайно")
@@ -168,6 +224,7 @@ fun ContainerCategoryContent(
                     } else {
                         null
                     },
+                    primaryFocusRequester = if (initialTarget == CatalogInitialTarget.HERO_PRIMARY) firstContentFocus else null,
                 )
             }
         }
@@ -176,16 +233,25 @@ fun ContainerCategoryContent(
             item(key = "container_nested_header") {
                 SectionHeaderRow(title = "Разделы", count = state.nestedContainers.size)
             }
-            items(nestedRows, key = { row -> "nested_" + row.joinToString("_") { it.key } }) { row ->
+            itemsIndexed(
+                items = nestedRows,
+                key = { _, row -> "nested_" + row.joinToString("_") { it.key } },
+            ) { rowIndex, row ->
                 CategoryGridRow(
                     categories = row,
                     imageLoader = imageLoader,
                     onOpenCategory = onOpenCategory,
+                    firstCardFocusRequester = if (rowIndex == 0 && initialTarget == CatalogInitialTarget.FIRST_NESTED_CATEGORY) {
+                        firstContentFocus
+                    } else {
+                        null
+                    },
                 )
             }
         }
 
-        items(state.rails, key = { it.id }) { rail ->
+        itemsIndexed(state.rails, key = { _, it -> it.id }) { railIndex, rail ->
+            val firstNonEmptyIdx = state.rails.indexOfFirst { it.videos.isNotEmpty() }
             TvVideoRailSection(
                 title = rail.title,
                 totalCount = rail.videos.size,
@@ -197,6 +263,11 @@ fun ContainerCategoryContent(
                     onOpenPlayer(PlayerLogic.shufflePlaylist(rail.videos), 0, "${rail.title} · Случайно")
                 },
                 onSeeAll = { onOpenCategory(rail.key, rail.title) },
+                firstCardFocusRequester = if (railIndex == firstNonEmptyIdx && initialTarget == CatalogInitialTarget.FIRST_RAIL_VIDEO) {
+                    firstContentFocus
+                } else {
+                    null
+                },
             )
         }
 
@@ -212,16 +283,33 @@ fun ContainerCategoryContent(
 fun LeafCategoryContent(
     state: ScreenContentState.LeafCategoryLoaded,
     imageLoader: ImageLoader,
+    firstContentFocus: FocusRequester = remember(state.category.key) { FocusRequester() },
     onOpenPlayer: (List<MediaItem>, Int, String) -> Unit,
     onLoadMore: () -> Unit,
 ) {
+    val listState = rememberLazyListState()
+    val scope = rememberCoroutineScope()
     val cat = state.category
     val catTitle = cat.name ?: cat.key
     val indexedRows = remember(state.videos) {
         state.videos.mapIndexed { index, media -> index to media }.chunked(4)
     }
+    val initialTarget = remember(state.videos.isNotEmpty()) {
+        TvFocusLogic.resolveLeafInitialTarget(
+            hasVideos = state.videos.isNotEmpty(),
+            hasHeaderActions = state.videos.isNotEmpty(),
+        )
+    }
+
+    LaunchedEffect(cat.key, initialTarget) {
+        if (initialTarget != CatalogInitialTarget.NONE) {
+            withFrameNanos { }
+            runCatching { firstContentFocus.requestFocus() }
+        }
+    }
 
     LazyColumn(
+        state = listState,
         modifier = Modifier.fillMaxSize(),
         contentPadding = PaddingValues(top = 12.dp, bottom = 48.dp),
         verticalArrangement = Arrangement.spacedBy(20.dp),
@@ -233,6 +321,14 @@ fun LeafCategoryContent(
                 description = cat.description,
                 count = state.totalCount,
                 hasActions = state.videos.isNotEmpty(),
+                primaryFocusRequester = if (initialTarget == CatalogInitialTarget.HEADER_PLAY_ALL) firstContentFocus else null,
+                onHeaderFocused = {
+                    scope.launch {
+                        if (listState.firstVisibleItemIndex > 0 || listState.firstVisibleItemScrollOffset > 0) {
+                            listState.animateScrollToItem(0)
+                        }
+                    }
+                },
                 onPlayAll = { onOpenPlayer(state.videos, 0, catTitle) },
                 onShuffle = {
                     onOpenPlayer(PlayerLogic.shufflePlaylist(state.videos), 0, "$catTitle · Случайно")
@@ -245,7 +341,7 @@ fun LeafCategoryContent(
                 EmptyCategoryMessage("Нет доступных видео на выбранном языке.")
             }
         } else {
-            items(indexedRows, key = { row -> "leaf_row_${row.first().first}" }) { row ->
+            itemsIndexed(indexedRows, key = { _, row -> "leaf_row_${row.first().first}" }) { rowIndex, row ->
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -259,7 +355,17 @@ fun LeafCategoryContent(
                                 media = pair.second,
                                 imageLoader = imageLoader,
                                 onClick = { onOpenPlayer(state.videos, pair.first, catTitle) },
-                                modifier = Modifier.weight(1f),
+                                focusRequester = if (rowIndex == 0 && slot == 0 && initialTarget == CatalogInitialTarget.FIRST_LEAF_VIDEO) {
+                                    firstContentFocus
+                                } else {
+                                    null
+                                },
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .focusProperties {
+                                        if (slot == 0) left = FocusRequester.Cancel
+                                        if (slot == row.lastIndex) right = FocusRequester.Cancel
+                                    },
                             )
                         } else {
                             Spacer(modifier = Modifier.weight(1f))
@@ -299,10 +405,14 @@ private fun CategoryHeaderBlock(
     description: String?,
     count: Int?,
     hasActions: Boolean,
+    primaryFocusRequester: FocusRequester? = null,
+    onHeaderFocused: (() -> Unit)? = null,
     onPlayAll: () -> Unit,
     onShuffle: () -> Unit,
 ) {
     val crumbsText = (breadcrumb.map { it.title } + title).joinToString("  ›  ")
+    val playAllFocus = primaryFocusRequester ?: remember { FocusRequester() }
+    val shuffleFocus = remember { FocusRequester() }
 
     Column(
         modifier = Modifier
@@ -369,8 +479,24 @@ private fun CategoryHeaderBlock(
                     horizontalArrangement = Arrangement.spacedBy(10.dp),
                     modifier = Modifier.padding(start = 16.dp),
                 ) {
-                    TvPillButton("▶  Воспроизвести все", primary = true, onClick = onPlayAll)
-                    TvPillButton("🔀  В случайном порядке", primary = false, onClick = onShuffle)
+                    TvPillButton(
+                        text = "▶  Воспроизвести все",
+                        primary = true,
+                        onClick = onPlayAll,
+                        focusRequester = playAllFocus,
+                        modifier = Modifier
+                            .linearFocusOrder(left = null, right = shuffleFocus)
+                            .onFocusChanged { if (it.isFocused) onHeaderFocused?.invoke() },
+                    )
+                    TvPillButton(
+                        text = "🔀  В случайном порядке",
+                        primary = false,
+                        onClick = onShuffle,
+                        focusRequester = shuffleFocus,
+                        modifier = Modifier
+                            .linearFocusOrder(left = playAllFocus, right = null)
+                            .onFocusChanged { if (it.isFocused) onHeaderFocused?.invoke() },
+                    )
                 }
             }
         }
@@ -413,6 +539,7 @@ private fun CategoryGridRow(
     categories: List<CategoryItem>,
     imageLoader: ImageLoader,
     onOpenCategory: (String, String) -> Unit,
+    firstCardFocusRequester: FocusRequester? = null,
 ) {
     Row(
         modifier = Modifier
@@ -427,7 +554,13 @@ private fun CategoryGridRow(
                     category = cat,
                     imageLoader = imageLoader,
                     onClick = { onOpenCategory(cat.key, cat.name ?: cat.key) },
-                    modifier = Modifier.weight(1f),
+                    focusRequester = if (slot == 0) firstCardFocusRequester else null,
+                    modifier = Modifier
+                        .weight(1f)
+                        .focusProperties {
+                            if (slot == 0) left = FocusRequester.Cancel
+                            if (slot == categories.lastIndex) right = FocusRequester.Cancel
+                        },
                 )
             } else {
                 Spacer(modifier = Modifier.weight(1f))

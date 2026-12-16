@@ -16,9 +16,8 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
-import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.focus.focusProperties
+import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
@@ -42,6 +41,7 @@ import pl.sergiuszmalcew.jwvideo.ui.TvLoadingScreen
 import pl.sergiuszmalcew.jwvideo.ui.TvModalHost
 import pl.sergiuszmalcew.jwvideo.ui.TvOfflineBanner
 import pl.sergiuszmalcew.jwvideo.ui.TvTopBar
+import pl.sergiuszmalcew.jwvideo.ui.blockFocusWhen
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -100,7 +100,6 @@ class MainActivity : ComponentActivity() {
     }
 }
 
-@OptIn(ExperimentalComposeUiApi::class)
 @Composable
 private fun JWVideoTvApp(
     vm: MainViewModel,
@@ -117,6 +116,18 @@ private fun JWVideoTvApp(
         .firstOrNull { it.value == state.preferredQuality }
         ?.label ?: "Авто"
     val catalogInteractive = state.playerSession == null && state.activeModal == ActiveModal.NONE
+    val firstContentFocus = remember { FocusRequester() }
+
+    // Restore focus to catalog content when closing player or modal overlay
+    val overlayWasOpen = remember { androidx.compose.runtime.mutableStateOf(false) }
+    LaunchedEffect(catalogInteractive) {
+        if (!catalogInteractive) {
+            overlayWasOpen.value = true
+        } else if (overlayWasOpen.value) {
+            overlayWasOpen.value = false
+            runCatching { firstContentFocus.requestFocus() }
+        }
+    }
 
     Box(
         modifier = Modifier
@@ -126,7 +137,7 @@ private fun JWVideoTvApp(
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .focusProperties { canFocus = catalogInteractive },
+                .blockFocusWhen(!catalogInteractive),
         ) {
             TvTopBar(
                 canGoBack = !state.isAtHome,
@@ -152,18 +163,21 @@ private fun JWVideoTvApp(
                         state = content,
                         imageLoader = imageLoader,
                         scrollToCategoriesTick = state.scrollToCategoriesTick,
+                        firstContentFocus = firstContentFocus,
                         onOpenPlayer = { list, idx, title -> vm.openPlayer(list, idx, title) },
                         onOpenCategory = { key, title -> vm.navigateToCategory(key, title) },
                     )
                     is ScreenContentState.ContainerCategoryLoaded -> ContainerCategoryContent(
                         state = content,
                         imageLoader = imageLoader,
+                        firstContentFocus = firstContentFocus,
                         onOpenPlayer = { list, idx, title -> vm.openPlayer(list, idx, title) },
                         onOpenCategory = { key, title -> vm.navigateToCategory(key, title) },
                     )
                     is ScreenContentState.LeafCategoryLoaded -> LeafCategoryContent(
                         state = content,
                         imageLoader = imageLoader,
+                        firstContentFocus = firstContentFocus,
                         onOpenPlayer = { list, idx, title -> vm.openPlayer(list, idx, title) },
                         onLoadMore = { vm.loadMoreInLeafCategory() },
                     )

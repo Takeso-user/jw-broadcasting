@@ -1,0 +1,176 @@
+package pl.sergiuszmalcew.jwvideo.ui
+
+import androidx.compose.foundation.focusGroup
+import androidx.compose.ui.ExperimentalComposeUiApi
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusProperties
+
+data class FocusSlot(
+    val id: String,
+    val enabled: Boolean = true,
+)
+
+data class LinearNeighbors(
+    val left: String?,
+    val right: String?,
+)
+
+enum class VerticalDirection {
+    UP,
+    DOWN,
+}
+
+enum class CatalogInitialTarget {
+    HERO_PRIMARY,
+    FIRST_NESTED_CATEGORY,
+    FIRST_RAIL_VIDEO,
+    HEADER_PLAY_ALL,
+    FIRST_LEAF_VIDEO,
+    NONE,
+}
+
+enum class PlayerFocusTarget {
+    ERROR_RETRY,
+    DRAWER_ITEM,
+    HUD_PLAY_PAUSE,
+    HIDDEN_HUD_SINK,
+}
+
+object TvFocusLogic {
+    /**
+     * Resolves sequential Left/Right neighbor IDs across [slots], skipping disabled items
+     * and clamping outer edges to null so D-Pad focus stays cleanly within the row.
+     */
+    fun resolveLinearNeighbors(slots: List<FocusSlot>): Map<String, LinearNeighbors> {
+        val enabledIds = slots.filter { it.enabled }.map { it.id }
+        val result = LinkedHashMap<String, LinearNeighbors>(enabledIds.size)
+        for (i in enabledIds.indices) {
+            result[enabledIds[i]] = LinearNeighbors(
+                left = enabledIds.getOrNull(i - 1),
+                right = enabledIds.getOrNull(i + 1),
+            )
+        }
+        return result
+    }
+
+    /**
+     * Resolves vertical section-to-section stepping across non-empty rows/rails/sections
+     * so Up/Down never skips intermediate rows.
+     */
+    fun resolveVerticalSectionTarget(
+        sections: List<List<String>>,
+        fromSectionIdx: Int,
+        fromItemIdx: Int,
+        direction: VerticalDirection,
+    ): String? {
+        if (sections.isEmpty() || fromSectionIdx !in sections.indices) return null
+        val step = if (direction == VerticalDirection.DOWN) 1 else -1
+        var idx = fromSectionIdx + step
+        while (idx in sections.indices) {
+            val targetSection = sections[idx]
+            if (targetSection.isNotEmpty()) {
+                val clamped = fromItemIdx.coerceIn(0, targetSection.lastIndex)
+                return targetSection[clamped]
+            }
+            idx += step
+        }
+        return null
+    }
+
+    fun resolveContainerInitialTarget(
+        hasFeaturedHero: Boolean,
+        hasNestedContainers: Boolean,
+        hasRailVideos: Boolean,
+        hasHeaderActions: Boolean,
+    ): CatalogInitialTarget {
+        return when {
+            hasFeaturedHero -> CatalogInitialTarget.HERO_PRIMARY
+            hasNestedContainers -> CatalogInitialTarget.FIRST_NESTED_CATEGORY
+            hasRailVideos -> CatalogInitialTarget.FIRST_RAIL_VIDEO
+            hasHeaderActions -> CatalogInitialTarget.HEADER_PLAY_ALL
+            else -> CatalogInitialTarget.NONE
+        }
+    }
+
+    fun resolveLeafInitialTarget(
+        hasVideos: Boolean,
+        hasHeaderActions: Boolean,
+    ): CatalogInitialTarget {
+        return when {
+            hasVideos -> CatalogInitialTarget.FIRST_LEAF_VIDEO
+            hasHeaderActions -> CatalogInitialTarget.HEADER_PLAY_ALL
+            else -> CatalogInitialTarget.NONE
+        }
+    }
+
+    fun resolvePlayerFocusTarget(
+        hasError: Boolean,
+        hasDrawer: Boolean,
+        hudVisible: Boolean,
+    ): PlayerFocusTarget {
+        return when {
+            hasError -> PlayerFocusTarget.ERROR_RETRY
+            hasDrawer -> PlayerFocusTarget.DRAWER_ITEM
+            hudVisible -> PlayerFocusTarget.HUD_PLAY_PAUSE
+            else -> PlayerFocusTarget.HIDDEN_HUD_SINK
+        }
+    }
+}
+
+/**
+ * Blocks focus from entering an obscured background container without ever setting
+ * `canFocus = true` (which in Compose propagates into LazyColumn/LazyRow scroll containers
+ * and turns them into focusable black holes).
+ */
+@OptIn(ExperimentalComposeUiApi::class)
+fun Modifier.blockFocusWhen(blocked: Boolean): Modifier =
+    this
+        .focusProperties {
+            if (blocked) {
+                canFocus = false
+                onEnter = { cancelFocusChange() }
+            }
+        }
+        .focusGroup()
+
+/**
+ * Applies explicit sequential D-Pad Left/Right (and optional Up/Down) neighbors,
+ * cancelling overshoot past row ends so focus never jumps unexpectedly across gaps.
+ */
+@OptIn(ExperimentalComposeUiApi::class)
+fun Modifier.linearFocusOrder(
+    left: FocusRequester?,
+    right: FocusRequester?,
+    up: FocusRequester? = null,
+    down: FocusRequester? = null,
+    blockLeftEdge: Boolean = true,
+    blockRightEdge: Boolean = true,
+): Modifier = focusProperties {
+    if (left != null) {
+        this.left = left
+    } else if (blockLeftEdge) {
+        this.left = FocusRequester.Cancel
+    }
+    if (right != null) {
+        this.right = right
+    } else if (blockRightEdge) {
+        this.right = FocusRequester.Cancel
+    }
+    if (up != null) {
+        this.up = up
+    }
+    if (down != null) {
+        this.down = down
+    }
+}
+
+fun buildLinearFocusMap(
+    entries: List<Pair<String, Boolean>>,
+): Pair<Map<String, FocusRequester>, Map<String, LinearNeighbors>> {
+    val requesters = entries.associate { (id, _) -> id to FocusRequester() }
+    val neighbors = TvFocusLogic.resolveLinearNeighbors(
+        entries.map { (id, enabled) -> FocusSlot(id, enabled) },
+    )
+    return requesters to neighbors
+}

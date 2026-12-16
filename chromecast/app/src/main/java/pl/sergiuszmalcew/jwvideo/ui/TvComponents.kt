@@ -34,9 +34,11 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Brush
@@ -155,6 +157,7 @@ fun TvPillButton(
     }
 }
 
+@OptIn(ExperimentalComposeUiApi::class)
 @Composable
 fun TvTopBar(
     canGoBack: Boolean,
@@ -168,6 +171,28 @@ fun TvTopBar(
     onQualityClick: () -> Unit,
     onLanguageClick: () -> Unit,
 ) {
+    val (reqMap, neighbors) = remember(canGoBack) {
+        buildLinearFocusMap(
+            listOf(
+                "back" to canGoBack,
+                "home" to true,
+                "latest" to true,
+                "categories" to true,
+                "quality" to true,
+                "language" to true,
+            ),
+        )
+    }
+
+    fun navMod(id: String): Modifier {
+        val n = neighbors[id]
+        return Modifier.linearFocusOrder(
+            left = n?.left?.let(reqMap::get),
+            right = n?.right?.let(reqMap::get),
+            up = FocusRequester.Cancel,
+        )
+    }
+
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -186,6 +211,8 @@ fun TvTopBar(
                     text = "←",
                     onClick = onBack,
                     compact = true,
+                    focusRequester = reqMap["back"],
+                    modifier = navMod("back"),
                 )
             }
 
@@ -221,17 +248,47 @@ fun TvTopBar(
                 )
             }
 
-            TvNavTab("Главная", active = activeTab == "home", onClick = onHome)
-            TvNavTab("Новые видео", active = activeTab == "latest", onClick = onLatest)
-            TvNavTab("Категории", active = activeTab == "categories", onClick = onCategories)
+            TvNavTab(
+                label = "Главная",
+                active = activeTab == "home",
+                onClick = onHome,
+                focusRequester = reqMap["home"],
+                modifier = navMod("home"),
+            )
+            TvNavTab(
+                label = "Новые видео",
+                active = activeTab == "latest",
+                onClick = onLatest,
+                focusRequester = reqMap["latest"],
+                modifier = navMod("latest"),
+            )
+            TvNavTab(
+                label = "Категории",
+                active = activeTab == "categories",
+                onClick = onCategories,
+                focusRequester = reqMap["categories"],
+                modifier = navMod("categories"),
+            )
         }
 
         Row(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            TvChipButton(prefix = "HD", label = qualityLabel, onClick = onQualityClick)
-            TvChipButton(prefix = "🌐", label = languageLabel, onClick = onLanguageClick)
+            TvChipButton(
+                prefix = "HD",
+                label = qualityLabel,
+                onClick = onQualityClick,
+                focusRequester = reqMap["quality"],
+                modifier = navMod("quality"),
+            )
+            TvChipButton(
+                prefix = "🌐",
+                label = languageLabel,
+                onClick = onLanguageClick,
+                focusRequester = reqMap["language"],
+                modifier = navMod("language"),
+            )
         }
     }
 }
@@ -241,6 +298,8 @@ private fun TvNavTab(
     label: String,
     active: Boolean,
     onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    focusRequester: FocusRequester? = null,
 ) {
     var isFocused by remember { mutableStateOf(false) }
     val shape = RoundedCornerShape(TvDimens.PillCorner)
@@ -252,7 +311,8 @@ private fun TvNavTab(
     val textColor = if (isFocused) TvColors.AccentInk else TvColors.TextPrimary
 
     Box(
-        modifier = Modifier
+        modifier = modifier
+            .then(if (focusRequester != null) Modifier.focusRequester(focusRequester) else Modifier)
             .onFocusChanged { isFocused = it.isFocused }
             .clip(shape)
             .background(bg)
@@ -281,6 +341,8 @@ private fun TvChipButton(
     prefix: String,
     label: String,
     onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    focusRequester: FocusRequester? = null,
 ) {
     var isFocused by remember { mutableStateOf(false) }
     val shape = RoundedCornerShape(TvDimens.PillCorner)
@@ -288,7 +350,8 @@ private fun TvChipButton(
     val textColor = if (isFocused) TvColors.AccentInk else TvColors.TextPrimary
 
     Row(
-        modifier = Modifier
+        modifier = modifier
+            .then(if (focusRequester != null) Modifier.focusRequester(focusRequester) else Modifier)
             .onFocusChanged { isFocused = it.isFocused }
             .clip(shape)
             .background(bg)
@@ -400,18 +463,30 @@ fun TvHeroBanner(
                 if (langCount > 0) HeroMetaChip("$langCount яз.")
             }
             Spacer(modifier = Modifier.height(4.dp))
+            val hasSecondary = !secondaryLabel.isNullOrBlank() && onSecondary != null
+            val primaryBtnFocus = primaryFocusRequester ?: remember { FocusRequester() }
+            val secondaryBtnFocus = remember { FocusRequester() }
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 TvPillButton(
                     text = primaryLabel,
                     onClick = onPrimary,
                     primary = true,
-                    focusRequester = primaryFocusRequester,
+                    focusRequester = primaryBtnFocus,
+                    modifier = Modifier.linearFocusOrder(
+                        left = null,
+                        right = if (hasSecondary) secondaryBtnFocus else null,
+                    ),
                 )
                 if (!secondaryLabel.isNullOrBlank() && onSecondary != null) {
                     TvPillButton(
                         text = secondaryLabel,
                         onClick = onSecondary,
                         primary = false,
+                        focusRequester = secondaryBtnFocus,
+                        modifier = Modifier.linearFocusOrder(
+                            left = primaryBtnFocus,
+                            right = null,
+                        ),
                     )
                 }
             }
@@ -446,7 +521,28 @@ fun TvVideoRailSection(
     onPlayAll: (() -> Unit)? = null,
     onShuffle: (() -> Unit)? = null,
     onSeeAll: (() -> Unit)? = null,
+    firstCardFocusRequester: FocusRequester? = null,
 ) {
+    val firstCardFocus = firstCardFocusRequester ?: remember { FocusRequester() }
+    val (hdrReqs, hdrNeighbors) = remember(onPlayAll != null, onShuffle != null, onSeeAll != null) {
+        buildLinearFocusMap(
+            listOf(
+                "playAll" to (onPlayAll != null),
+                "shuffle" to (onShuffle != null),
+                "seeAll" to (onSeeAll != null),
+            ),
+        )
+    }
+
+    fun headerActionMod(id: String): Modifier {
+        val n = hdrNeighbors[id]
+        return Modifier.linearFocusOrder(
+            left = n?.left?.let(hdrReqs::get),
+            right = n?.right?.let(hdrReqs::get),
+            down = if (videos.isNotEmpty()) firstCardFocus else null,
+        )
+    }
+
     Column(
         modifier = Modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(12.dp),
@@ -487,13 +583,31 @@ fun TvVideoRailSection(
 
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 if (onPlayAll != null) {
-                    TvPillButton("▶ Все", onClick = onPlayAll, compact = true)
+                    TvPillButton(
+                        text = "▶ Все",
+                        onClick = onPlayAll,
+                        compact = true,
+                        focusRequester = hdrReqs["playAll"],
+                        modifier = headerActionMod("playAll"),
+                    )
                 }
                 if (onShuffle != null) {
-                    TvPillButton("🔀 Случайно", onClick = onShuffle, compact = true)
+                    TvPillButton(
+                        text = "🔀 Случайно",
+                        onClick = onShuffle,
+                        compact = true,
+                        focusRequester = hdrReqs["shuffle"],
+                        modifier = headerActionMod("shuffle"),
+                    )
                 }
                 if (onSeeAll != null) {
-                    TvPillButton("Смотреть все →", onClick = onSeeAll, compact = true)
+                    TvPillButton(
+                        text = "Смотреть все →",
+                        onClick = onSeeAll,
+                        compact = true,
+                        focusRequester = hdrReqs["seeAll"],
+                        modifier = headerActionMod("seeAll"),
+                    )
                 }
             }
         }
@@ -510,7 +624,17 @@ fun TvVideoRailSection(
                     media = media,
                     imageLoader = imageLoader,
                     onClick = { onPlayVideo(index) },
-                    modifier = Modifier.width(236.dp),
+                    focusRequester = if (index == 0) firstCardFocus else null,
+                    modifier = Modifier
+                        .width(236.dp)
+                        .focusProperties {
+                            if (index == 0) {
+                                left = FocusRequester.Cancel
+                            }
+                            if (index == videos.lastIndex && onSeeAll == null) {
+                                right = FocusRequester.Cancel
+                            }
+                        },
                 )
             }
             if (onSeeAll != null) {
@@ -518,7 +642,9 @@ fun TvVideoRailSection(
                     TvSeeAllCard(
                         count = totalCount,
                         onClick = onSeeAll,
-                        modifier = Modifier.width(200.dp),
+                        modifier = Modifier
+                            .width(200.dp)
+                            .focusProperties { right = FocusRequester.Cancel },
                     )
                 }
             }
@@ -532,6 +658,7 @@ fun TvVideoCard(
     imageLoader: ImageLoader,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
+    focusRequester: FocusRequester? = null,
 ) {
     var isFocused by remember { mutableStateOf(false) }
     val shape = RoundedCornerShape(TvDimens.CardCorner)
@@ -540,6 +667,7 @@ fun TvVideoCard(
 
     Column(
         modifier = modifier
+            .then(if (focusRequester != null) Modifier.focusRequester(focusRequester) else Modifier)
             .onFocusChanged { isFocused = it.isFocused }
             .clip(shape)
             .background(if (isFocused) TvColors.BgSurface else TvColors.BgCard)
@@ -649,6 +777,7 @@ fun TvCategoryCard(
     imageLoader: ImageLoader,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
+    focusRequester: FocusRequester? = null,
 ) {
     var isFocused by remember { mutableStateOf(false) }
     val shape = RoundedCornerShape(TvDimens.CardCorner)
@@ -657,6 +786,7 @@ fun TvCategoryCard(
     Box(
         modifier = modifier
             .aspectRatio(16f / 9f)
+            .then(if (focusRequester != null) Modifier.focusRequester(focusRequester) else Modifier)
             .onFocusChanged { isFocused = it.isFocused }
             .clip(shape)
             .background(TvColors.BgCard)

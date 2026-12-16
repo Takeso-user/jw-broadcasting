@@ -3,6 +3,7 @@ package pl.sergiuszmalcew.jwvideo.ui
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -17,6 +18,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material3.Text
@@ -85,7 +87,8 @@ fun TvModalHost(
                 .clip(boxShape)
                 .background(TvColors.BgElevated)
                 .border(1.dp, TvColors.BorderStrong, boxShape)
-                .padding(24.dp),
+                .padding(24.dp)
+                .focusGroup(),
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
             when (activeModal) {
@@ -134,6 +137,7 @@ private fun QualityModalContent(
     onDismiss: () -> Unit,
 ) {
     val selectedFocus = remember { FocusRequester() }
+    val selectedIdx = DEFAULT_QUALITY_OPTIONS.indexOfFirst { it.value == currentQuality }.coerceAtLeast(0)
     LaunchedEffect(Unit) {
         runCatching { selectedFocus.requestFocus() }
     }
@@ -141,13 +145,13 @@ private fun QualityModalContent(
     ModalHeader(title = "Качество стриминга по умолчанию", onClose = onDismiss)
 
     LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        items(DEFAULT_QUALITY_OPTIONS, key = { it.value }) { opt ->
+        itemsIndexed(DEFAULT_QUALITY_OPTIONS, key = { _, opt -> opt.value }) { idx, opt ->
             val isSelected = opt.value == currentQuality
             ModalSelectableRow(
                 title = opt.label,
                 subtitle = opt.description,
                 selected = isSelected,
-                focusRequester = if (isSelected) selectedFocus else null,
+                focusRequester = if (idx == selectedIdx) selectedFocus else null,
                 onClick = { onSelect(opt.value) },
             )
         }
@@ -260,6 +264,7 @@ private fun ExitModalContent(
     onConfirm: () -> Unit,
 ) {
     val cancelFocus = remember { FocusRequester() }
+    val exitFocus = remember { FocusRequester() }
     LaunchedEffect(Unit) {
         runCatching { cancelFocus.requestFocus() }
     }
@@ -283,11 +288,14 @@ private fun ExitModalContent(
             onClick = onCancel,
             primary = false,
             focusRequester = cancelFocus,
+            modifier = Modifier.linearFocusOrder(left = null, right = exitFocus),
         )
         TvPillButton(
             text = "Выйти",
             onClick = onConfirm,
             primary = true,
+            focusRequester = exitFocus,
+            modifier = Modifier.linearFocusOrder(left = cancelFocus, right = null),
         )
     }
 }

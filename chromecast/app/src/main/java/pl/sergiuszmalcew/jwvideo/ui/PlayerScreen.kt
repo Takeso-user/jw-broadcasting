@@ -6,6 +6,8 @@ import android.view.WindowManager
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.focusGroup
+import androidx.compose.foundation.focusable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -38,6 +40,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
@@ -130,6 +133,24 @@ fun PlayerScreen(
     val playPauseFocus = remember { FocusRequester() }
     val retryFocus = remember { FocusRequester() }
     val drawerFocus = remember { FocusRequester() }
+    val hiddenHudFocus = remember { FocusRequester() }
+    val backBtnFocus = remember { FocusRequester() }
+    val timelineFocus = remember { FocusRequester() }
+    val ctrlReqMap = remember {
+        mapOf(
+            "prev" to FocusRequester(),
+            "rew5" to FocusRequester(),
+            "playPause" to playPauseFocus,
+            "fwd15" to FocusRequester(),
+            "next" to FocusRequester(),
+            "mute" to FocusRequester(),
+            "cc" to FocusRequester(),
+            "speed" to FocusRequester(),
+            "quality" to FocusRequester(),
+            "language" to FocusRequester(),
+            "playlist" to FocusRequester(),
+        )
+    }
 
     val exoPlayer = remember {
         ExoPlayer.Builder(context).build().apply {
@@ -381,10 +402,20 @@ fun PlayerScreen(
         }
     }
 
+    // Keep focus deterministic across error, side drawer, visible HUD, and hidden HUD states
+    LaunchedEffect(hudVisible, activeDrawer, errorMessage) {
+        withFrameNanos { }
+        when (TvFocusLogic.resolvePlayerFocusTarget(errorMessage != null, activeDrawer != null, hudVisible)) {
+            PlayerFocusTarget.ERROR_RETRY -> runCatching { retryFocus.requestFocus() }
+            PlayerFocusTarget.DRAWER_ITEM -> runCatching { drawerFocus.requestFocus() }
+            PlayerFocusTarget.HUD_PLAY_PAUSE -> runCatching { playPauseFocus.requestFocus() }
+            PlayerFocusTarget.HIDDEN_HUD_SINK -> runCatching { hiddenHudFocus.requestFocus() }
+        }
+    }
+
     // Initial load
     LaunchedEffect(session) {
         loadPlaylistItem(session.startIndex)
-        runCatching { playPauseFocus.requestFocus() }
     }
 
     // Poll playback position + buffered progress smoothly while open
@@ -415,20 +446,6 @@ fun PlayerScreen(
         if (toastMessage != null) {
             delay(1600L)
             toastMessage = null
-        }
-    }
-
-    LaunchedEffect(errorMessage) {
-        if (errorMessage != null) {
-            runCatching { retryFocus.requestFocus() }
-        }
-    }
-
-    LaunchedEffect(activeDrawer) {
-        if (activeDrawer != null) {
-            runCatching { drawerFocus.requestFocus() }
-        } else {
-            runCatching { playPauseFocus.requestFocus() }
         }
     }
 
@@ -486,7 +503,6 @@ fun PlayerScreen(
                             when (evt.key) {
                                 Key.DirectionCenter, Key.Enter, Key.Spacebar -> {
                                     togglePlayPause()
-                                    runCatching { playPauseFocus.requestFocus() }
                                     true
                                 }
                                 Key.DirectionLeft -> {
@@ -499,7 +515,6 @@ fun PlayerScreen(
                                 }
                                 Key.DirectionUp, Key.DirectionDown -> {
                                     bumpHud()
-                                    runCatching { playPauseFocus.requestFocus() }
                                     true
                                 }
                                 else -> false
@@ -531,6 +546,16 @@ fun PlayerScreen(
                 }
             },
     ) {
+        // Hidden-HUD focus sink keeps root onPreviewKeyEvent active while HUD is hidden
+        Box(
+            modifier = Modifier
+                .size(1.dp)
+                .focusRequester(hiddenHudFocus)
+                .focusProperties {
+                    canFocus = !hudVisible && activeDrawer == null && errorMessage == null
+                }
+                .focusable(),
+        )
         // Video SurfaceView centered with exact video aspect ratio
         Box(
             modifier = Modifier.fillMaxSize(),
@@ -643,11 +668,42 @@ fun PlayerScreen(
             val posText = if (playlist.size > 1) "${currentIndex + 1} / ${playlist.size}" else ""
             val metaText = listOf(session.contextTitle, posText).filter { it.isNotBlank() }.joinToString("  ·  ")
 
-            @OptIn(ExperimentalComposeUiApi::class)
+            val prevEnabled = currentIndex > 0 || positionMs > 5_000L
+            val nextEnabled = currentIndex < playlist.lastIndex
+            val ccEnabled = hasSubtitles
+            val playlistEnabled = playlist.size > 1
+            val ctrlNeighbors = remember(prevEnabled, nextEnabled, ccEnabled, playlistEnabled) {
+                TvFocusLogic.resolveLinearNeighbors(
+                    listOf(
+                        FocusSlot("prev", prevEnabled),
+                        FocusSlot("rew5", true),
+                        FocusSlot("playPause", true),
+                        FocusSlot("fwd15", true),
+                        FocusSlot("next", nextEnabled),
+                        FocusSlot("mute", true),
+                        FocusSlot("cc", ccEnabled),
+                        FocusSlot("speed", true),
+                        FocusSlot("quality", true),
+                        FocusSlot("language", true),
+                        FocusSlot("playlist", playlistEnabled),
+                    ),
+                )
+            }
+
+            fun ctrlNavMod(id: String): Modifier {
+                val n = ctrlNeighbors[id]
+                return Modifier.linearFocusOrder(
+                    left = n?.left?.let(ctrlReqMap::get),
+                    right = n?.right?.let(ctrlReqMap::get),
+                    up = timelineFocus,
+                    down = FocusRequester.Cancel,
+                )
+            }
+
             Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .focusProperties { canFocus = activeDrawer == null }
+                    .blockFocusWhen(activeDrawer != null)
                     .background(
                         Brush.verticalGradient(
                             colors = listOf(Color(0xD908090C), Color.Transparent, Color(0xE608090C)),
@@ -668,7 +724,18 @@ fun PlayerScreen(
                         horizontalArrangement = Arrangement.spacedBy(16.dp),
                         modifier = Modifier.weight(1f),
                     ) {
-                        TvPillButton(text = "←  Назад", onClick = onClose, compact = true)
+                        TvPillButton(
+                            text = "←  Назад",
+                            onClick = onClose,
+                            compact = true,
+                            focusRequester = backBtnFocus,
+                            modifier = Modifier.linearFocusOrder(
+                                left = null,
+                                right = null,
+                                up = FocusRequester.Cancel,
+                                down = timelineFocus,
+                            ),
+                        )
                         Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                             if (metaText.isNotBlank()) {
                                 Text(text = metaText, color = TvColors.TextSecondary, fontSize = 12.sp, maxLines = 1)
@@ -716,6 +783,13 @@ fun PlayerScreen(
                             modifier = Modifier
                                 .weight(1f)
                                 .height(22.dp)
+                                .focusRequester(timelineFocus)
+                                .linearFocusOrder(
+                                    left = null,
+                                    right = null,
+                                    up = backBtnFocus,
+                                    down = playPauseFocus,
+                                )
                                 .onFocusChanged { timelineFocused = it.isFocused }
                                 .clip(RoundedCornerShape(999.dp))
                                 .border(
@@ -772,22 +846,39 @@ fun PlayerScreen(
                             PlayerCtrlBtn(
                                 icon = "⏮",
                                 label = "Пред.",
-                                enabled = currentIndex > 0 || positionMs > 5_000L,
+                                enabled = prevEnabled,
+                                focusRequester = ctrlReqMap["prev"],
+                                modifier = ctrlNavMod("prev"),
                                 onClick = { playPrevious() },
                             )
-                            PlayerCtrlBtn(icon = "↺", label = "-5с", onClick = { seekBySeconds(-5) })
+                            PlayerCtrlBtn(
+                                icon = "↺",
+                                label = "-5с",
+                                focusRequester = ctrlReqMap["rew5"],
+                                modifier = ctrlNavMod("rew5"),
+                                onClick = { seekBySeconds(-5) },
+                            )
                             PlayerCtrlBtn(
                                 icon = if (isPlaying) "⏸" else "▶",
                                 label = null,
                                 primary = true,
                                 focusRequester = playPauseFocus,
+                                modifier = ctrlNavMod("playPause"),
                                 onClick = { togglePlayPause() },
                             )
-                            PlayerCtrlBtn(icon = "↻", label = "+15с", onClick = { seekBySeconds(15) })
+                            PlayerCtrlBtn(
+                                icon = "↻",
+                                label = "+15с",
+                                focusRequester = ctrlReqMap["fwd15"],
+                                modifier = ctrlNavMod("fwd15"),
+                                onClick = { seekBySeconds(15) },
+                            )
                             PlayerCtrlBtn(
                                 icon = "⏭",
                                 label = "След.",
-                                enabled = currentIndex < playlist.lastIndex,
+                                enabled = nextEnabled,
+                                focusRequester = ctrlReqMap["next"],
+                                modifier = ctrlNavMod("next"),
                                 onClick = { playNext() },
                             )
                         }
@@ -799,13 +890,17 @@ fun PlayerScreen(
                             PlayerCtrlBtn(
                                 icon = if (isMuted) "🔇" else "🔊",
                                 label = if (isMuted) "Без зв." else "Звук",
+                                focusRequester = ctrlReqMap["mute"],
+                                modifier = ctrlNavMod("mute"),
                                 onClick = { toggleMute() },
                             )
                             PlayerCtrlBtn(
                                 icon = "CC",
                                 label = if (!hasSubtitles) "Нет" else if (subtitlesEnabled) "Вкл" else "Выкл",
-                                enabled = hasSubtitles,
+                                enabled = ccEnabled,
                                 active = hasSubtitles && subtitlesEnabled,
+                                focusRequester = ctrlReqMap["cc"],
+                                modifier = ctrlNavMod("cc"),
                                 onClick = {
                                     val next = !subtitlesEnabled
                                     onSubtitlesChanged(next)
@@ -817,6 +912,8 @@ fun PlayerScreen(
                             PlayerCtrlBtn(
                                 icon = "${playbackRate.formatRate()}×",
                                 label = "Скорость",
+                                focusRequester = ctrlReqMap["speed"],
+                                modifier = ctrlNavMod("speed"),
                                 onClick = {
                                     activeDrawer = PlayerDrawer.SPEED
                                     bumpHud()
@@ -825,6 +922,8 @@ fun PlayerScreen(
                             PlayerCtrlBtn(
                                 icon = "HD",
                                 label = if (preferredQuality == "auto") "Авто · $qualityBadge" else qualityBadge,
+                                focusRequester = ctrlReqMap["quality"],
+                                modifier = ctrlNavMod("quality"),
                                 onClick = {
                                     activeDrawer = PlayerDrawer.QUALITY
                                     bumpHud()
@@ -833,6 +932,8 @@ fun PlayerScreen(
                             PlayerCtrlBtn(
                                 icon = "🌐",
                                 label = "Язык",
+                                focusRequester = ctrlReqMap["language"],
+                                modifier = ctrlNavMod("language"),
                                 onClick = {
                                     activeDrawer = PlayerDrawer.LANGUAGE
                                     bumpHud()
@@ -841,7 +942,9 @@ fun PlayerScreen(
                             PlayerCtrlBtn(
                                 icon = "☰",
                                 label = if (playlist.size > 1) "Список (${playlist.size})" else "Список",
-                                enabled = playlist.size > 1,
+                                enabled = playlistEnabled,
+                                focusRequester = ctrlReqMap["playlist"],
+                                modifier = ctrlNavMod("playlist"),
                                 onClick = {
                                     activeDrawer = PlayerDrawer.PLAYLIST
                                     bumpHud()
@@ -869,7 +972,8 @@ fun PlayerScreen(
                         .clip(drawerShape)
                         .background(TvColors.BgElevated)
                         .border(1.dp, TvColors.BorderStrong, drawerShape)
-                        .padding(24.dp),
+                        .padding(24.dp)
+                        .focusGroup(),
                     verticalArrangement = Arrangement.spacedBy(14.dp),
                 ) {
                     val drawerTitle = when (activeDrawer!!) {
@@ -899,6 +1003,8 @@ fun PlayerScreen(
                     when (activeDrawer!!) {
                         PlayerDrawer.QUALITY -> {
                             val topLabel = streams.firstOrNull()?.label ?: "HD"
+                            val hasSelectedStream = streams.any { (it.label ?: "${it.frameHeight ?: 0}p") == preferredQuality }
+                            val autoGetsFocus = preferredQuality == "auto" || !hasSelectedStream
                             LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                                 item(key = "auto") {
                                     val isSel = preferredQuality == "auto"
@@ -906,7 +1012,7 @@ fun PlayerScreen(
                                         title = "Автоматически",
                                         subtitle = "Максимум ($topLabel)",
                                         selected = isSel,
-                                        focusRequester = if (isSel) drawerFocus else null,
+                                        focusRequester = if (autoGetsFocus) drawerFocus else null,
                                         onClick = {
                                             onQualityChanged("auto")
                                             val next = pickStreamByQuality(streams, "auto")
@@ -959,14 +1065,15 @@ fun PlayerScreen(
                         }
 
                         PlayerDrawer.SPEED -> {
+                            val selectedSpeedIdx = PlayerLogic.SPEEDS.indexOfFirst { it == playbackRate }.coerceAtLeast(0)
                             LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                itemsIndexed(PlayerLogic.SPEEDS) { _, spd ->
+                                itemsIndexed(PlayerLogic.SPEEDS) { idx, spd ->
                                     val isSel = playbackRate == spd
                                     ModalSelectableRow(
                                         title = if (spd == 1.0f) "1× · Обычная" else "${spd.formatRate()}×",
                                         subtitle = "",
                                         selected = isSel,
-                                        focusRequester = if (isSel) drawerFocus else null,
+                                        focusRequester = if (idx == selectedSpeedIdx) drawerFocus else null,
                                         onClick = {
                                             playbackRate = spd
                                             exoPlayer.setPlaybackSpeed(spd)
@@ -984,14 +1091,15 @@ fun PlayerScreen(
                             val ordered = sortLanguagesWithPopular(filtered).all.ifEmpty {
                                 listOf(LanguageItem(code = currentLangCode, vernacular = currentLangCode))
                             }
+                            val selectedLangIdx = ordered.indexOfFirst { it.code == currentLangCode }.coerceAtLeast(0)
                             LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                itemsIndexed(ordered, key = { _, l -> l.code }) { _, lang ->
+                                itemsIndexed(ordered, key = { _, l -> l.code }) { idx, lang ->
                                     val isSel = lang.code == currentLangCode
                                     ModalSelectableRow(
                                         title = lang.displayName(),
                                         subtitle = lang.subtitleName(),
                                         selected = isSel,
-                                        focusRequester = if (isSel) drawerFocus else null,
+                                        focusRequester = if (idx == selectedLangIdx) drawerFocus else null,
                                         onClick = {
                                             if (lang.code != currentLangCode) {
                                                 val pos = exoPlayer.currentPosition
@@ -1014,6 +1122,7 @@ fun PlayerScreen(
                         }
 
                         PlayerDrawer.PLAYLIST -> {
+                            val selectedTrackIdx = currentIndex.coerceIn(0, playlist.lastIndex)
                             LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                                 itemsIndexed(playlist) { idx, item ->
                                     val isCurrent = idx == currentIndex
@@ -1026,7 +1135,7 @@ fun PlayerScreen(
                                         thumbUrl = thumb,
                                         imageLoader = imageLoader,
                                         selected = isCurrent,
-                                        focusRequester = if (isCurrent) drawerFocus else null,
+                                        focusRequester = if (idx == selectedTrackIdx) drawerFocus else null,
                                         onClick = {
                                             activeDrawer = null
                                             if (idx != currentIndex) {
@@ -1066,6 +1175,7 @@ private fun PlayerCtrlBtn(
     icon: String,
     label: String?,
     onClick: () -> Unit,
+    modifier: Modifier = Modifier,
     primary: Boolean = false,
     enabled: Boolean = true,
     active: Boolean = false,
@@ -1087,7 +1197,7 @@ private fun PlayerCtrlBtn(
     }
 
     Column(
-        modifier = Modifier
+        modifier = modifier
             .then(if (focusRequester != null) Modifier.focusRequester(focusRequester) else Modifier)
             .onFocusChanged { isFocused = it.isFocused }
             .clip(shape)
