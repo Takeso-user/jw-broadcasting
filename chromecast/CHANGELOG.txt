@@ -1,0 +1,21 @@
+# JW Video (Chromecast / Android TV) — История изменений (Google Play)
+# Формат записи:
+#   ## <version> (build <code>) | <YYYY-MM-DD>
+#   [ru]
+#   • ...
+#   [en]
+#   • ...
+#
+# Правила:
+# - Новые релизы добавляются СВЕРХУ (первый блок `## ...`).
+# - Скрипт generate_changelog.py берёт ТОЛЬКО самую верхнюю запись
+#   и экспортирует [ru] и [en] в app/src/main/play/release-notes/ (лимит 500 символов на язык).
+
+## 1.0.0 (build 1) | 2026-12-16
+[ru]
+• Первый выпуск JW Video для Chromecast с Google TV / Android TV.
+• Поддержка пульта ДУ (D-Pad навигация, воспроизведение/пауза, перемотка, выбор языка и качества).
+
+[en]
+• Initial release of JW Video for Chromecast with Google TV / Android TV.
+• Full D-Pad remote control navigation, language selector, adaptive HLS streaming, and playback position memory.

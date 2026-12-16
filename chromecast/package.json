@@ -13,6 +13,13 @@
     "tv:deploy": "node runner/chromecast-cli.mjs deploy",
     "store:prepare": "node runner/chromecast-cli.mjs store:prepare",
     "store:open": "node runner/chromecast-cli.mjs store:open",
+    "play:status": "bash ./upload_GPConsole.sh --status",
+    "play:publish": "bash ./upload_GPConsole.sh",
+    "play:publish:nobump": "bash ./upload_GPConsole.sh --no-bump",
+    "version:print": "bash ./gradlew printVersion",
+    "version:bump:patch": "bash ./gradlew bumpVersionPatch",
+    "version:bump:minor": "bash ./gradlew bumpVersionMinor",
+    "version:bump:major": "bash ./gradlew bumpVersionMajor",
     "test:unit": "node runner/chromecast-cli.mjs test:unit",
     "test:release": "node --test tests/*.test.mjs",
     "test": "node runner/chromecast-cli.mjs test"

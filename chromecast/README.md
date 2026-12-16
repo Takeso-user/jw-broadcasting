@@ -8,19 +8,54 @@
 - **Плеер для пульта Google TV**: Play/Pause, перемотка `-5с` / `+15с` и по шкале времени (`-10с` / `+10с`), предыдущее/следующее видео, автопереход по очереди, отключение звука, WebVTT-субтитры, скорость (`0.75×`–`2×`), качество (`Авто`, `720p`, `480p`, `360p`, `240p`), переключение языка конкретного видео с сохранением позиции и переключение языка всего каталога.
 - **Надёжность для Google Play TV Review**: декларация `android.software.leanback` (`required="true"`), `touchscreen` (`required="false"`), баннер `320×180`, чёткий D-Pad фокус без утечки фокуса за пределы модалок/плеера, пошаговый `Back`, отслеживание сети и диалог подтверждения выхода.
 
-## Команды раннера
+## Нативный Gradle и шорткат-раннеры (как в BibleReader)
+
+### Через Gradle напрямую (`chromecast/`):
 ```bash
-npm test                                    # JVM-тесты Kotlin + проверки релиза Google Play
-npm run keystore:init                       # создать локальный upload keystore (JKS)
-npm run build:debug                         # собрать debug APK -> dist/JWVideo-debug.apk
-npm run build:release                       # собрать подписанные .aab и .apk в dist/
-npm run tv:connect -- 192.168.1.60          # подключиться к Chromecast по ADB
-npm run tv:deploy -- 192.168.1.60           # собрать, установить и запустить на Chromecast
-npm run store:prepare                       # проверить ассеты/манифест и собрать релиз .aab/.apk
-npm run store:open                          # открыть Google Play Console
+./gradlew publishReleaseWithBump                   # Автоинкремент patch + release notes + AAB + деплой в alpha + dist/ + git tag
+./gradlew publishReleaseWithBump -Pbump=minor      # Автоинкремент minor и публикация в alpha
+./gradlew publishReleaseWithBump -Ptrack=internal  # Автоинкремент patch и публикация в internal
+./gradlew publishReleaseBundle                     # Публикация текущей версии без инкремента version.properties
+./gradlew playStatus                               # Live-статус всех треков и загруженных AAB через Google Play API
+./gradlew printVersion                             # Текущая версия из version.properties
+./gradlew bumpVersionPatch                         # Поднять patch-версию (и versionCode)
+./gradlew bumpVersionMinor                         # Поднять minor-версию (и versionCode)
+./gradlew bumpVersionMajor                         # Поднять major-версию (и versionCode)
+./gradlew generateReleaseNotes                     # Экспорт заметок из CHANGELOG.txt (до 500 символов)
+```
+
+### Через shell-раннеры (`chromecast/`):
+```bash
+./upload_GPConsole.sh                              # Автоинкремент patch + загрузка в alpha
+./upload_GPConsole.sh --status                     # Проверка live-статуса в Google Play Console
+./upload_GPConsole.sh --track=internal             # Публикация в указанный трек
+./upload_GPConsole.sh --promote-to=beta            # Продвижение релиза из alpha в beta
+./upload_GPConsole.sh --no-bump                    # Публикация без инкремента версии
+./upload_GPConsole.sh --no-tag                     # Публикация без создания git-тега
+./run_tests.sh --unit --open                       # Юнит-тесты Kotlin + проверки релиза + HTML-отчет
+./scripts/build_apk.sh debug                       # Сборка debug APK -> dist/JWVideo-debug.apk
+./scripts/build_apk.sh release                     # Сборка подписанных AAB + APK -> dist/
+```
+
+### Хранилище секретов macOS Keychain (`scripts/secrets.sh`):
+```bash
+../scripts/secrets.sh status                       # Проверить секреты в связке ключей pl.sergiuszmalcew.jwvideo
+../scripts/secrets.sh import-local                 # Импортировать keystore + ключ Google Play в macOS Keychain
+```
+
+### Дополнительные npm-команды раннера:
+```bash
+npm test                                           # JVM-тесты Kotlin + проверки релиза Google Play
+npm run play:status                                # Статус Google Play Console
+npm run play:publish                               # Релиз в Google Play с автоинкрементом
+npm run tv:connect -- 192.168.1.60                 # Подключиться к Chromecast по ADB
+npm run tv:deploy -- 192.168.1.60                  # Собрать, установить и запустить на Chromecast
+npm run store:prepare                              # Проверить ассеты/манифест и собрать релиз .aab/.apk
 ```
 
 ## Подготовка к публикации в Google Play Store
+- [CHANGELOG.txt](CHANGELOG.txt) — источник заметок о выпуске `[ru]` / `[en]` для Google Play
+- [version.properties](version.properties) — единый источник версии (`VERSION_MAJOR/MINOR/PATCH`, `VERSION_CODE`, `RELEASE_DATE`)
 - [store/DEPLOY_AND_PUBLISH.md](store/DEPLOY_AND_PUBLISH.md) — Developer Mode на Chromecast, ADB-деплой, keystore и публикация Android TV в Google Play Console
 - [store/metadata.md](store/metadata.md) — описания на RU / EN / UK и ответы для Data Safety / Content Rating
 - [store/privacy-policy.md](store/privacy-policy.md) — политика конфиденциальности

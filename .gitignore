@@ -21,6 +21,8 @@ chromecast/keystore.properties
 chromecast/.env
 chromecast/RELEASE_STATE.md
 chromecast/runner/config.local.json
+chromecast/app/src/main/play/release-notes/
+chromecast/play-service-account.json
 *.jks
 *.keystore
 *.apk

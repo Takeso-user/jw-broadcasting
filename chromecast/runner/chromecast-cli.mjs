@@ -116,6 +116,27 @@ export function parseAndroidManifest(manifestPath = path.join(ROOT_DIR, "app", "
   };
 }
 
+export function parseVersionProperties(versionPath = path.join(ROOT_DIR, "version.properties")) {
+  if (!fs.existsSync(versionPath)) return null;
+  const props = {};
+  for (const raw of fs.readFileSync(versionPath, "utf8").split(/\r?\n/)) {
+    const line = raw.trim();
+    if (!line || line.startsWith("#") || !line.includes("=")) continue;
+    const eq = line.indexOf("=");
+    props[line.slice(0, eq).trim()] = line.slice(eq + 1).trim();
+  }
+  const major = Number(props.VERSION_MAJOR ?? 0);
+  const minor = Number(props.VERSION_MINOR ?? 0);
+  const patch = Number(props.VERSION_PATCH ?? 0);
+  const code = Number(props.VERSION_CODE ?? 0);
+  if (!code) return null;
+  return {
+    versionCode: code,
+    versionName: `${major}.${minor}.${patch}`,
+    releaseDate: props.RELEASE_DATE || null,
+  };
+}
+
 export function parseAppGradle(gradlePath = path.join(ROOT_DIR, "app", "build.gradle.kts")) {
   const txt = fs.readFileSync(gradlePath, "utf8");
   const appId = txt.match(/applicationId\s*=\s*"([^"]+)"/)?.[1] || null;
@@ -123,8 +144,9 @@ export function parseAppGradle(gradlePath = path.join(ROOT_DIR, "app", "build.gr
   const minSdk = Number(txt.match(/minSdk\s*=\s*(\d+)/)?.[1] || 0);
   const targetSdk = Number(txt.match(/targetSdk\s*=\s*(\d+)/)?.[1] || 0);
   const compileSdk = Number(txt.match(/compileSdk\s*=\s*(\d+)/)?.[1] || 0);
-  const versionCode = Number(txt.match(/versionCode\s*=\s*(\d+)/)?.[1] || 0);
-  const versionName = txt.match(/versionName\s*=\s*"([^"]+)"/)?.[1] || null;
+  const versionFromProps = parseVersionProperties(path.join(path.dirname(path.dirname(gradlePath)), "version.properties"));
+  const versionCode = versionFromProps?.versionCode || Number(txt.match(/versionCode\s*=\s*(\d+)/)?.[1] || 0);
+  const versionName = versionFromProps?.versionName || txt.match(/versionName\s*=\s*"([^"]+)"/)?.[1] || null;
 
   return { appId, namespace, minSdk, targetSdk, compileSdk, versionCode, versionName };
 }

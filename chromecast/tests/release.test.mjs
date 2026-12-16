@@ -17,7 +17,32 @@ describe("Google Play Console (Android TV / Chromecast) release & packaging", ()
     assert.ok(cfg.minSdk >= 21 && cfg.minSdk <= 26);
     assert.ok(cfg.targetSdk >= 35);
     assert.ok(cfg.versionCode >= 1);
-    assert.equal(cfg.versionName, "1.0.0");
+    assert.match(cfg.versionName || "", /^\d+\.\d+\.\d+$/);
+  });
+
+  it("configures Gradle Play Publisher, version.properties, changelog, and release runners", () => {
+    const appGradle = fs.readFileSync(path.join(ROOT_DIR, "app", "build.gradle.kts"), "utf8");
+    const rootGradle = fs.readFileSync(path.join(ROOT_DIR, "build.gradle.kts"), "utf8");
+
+    assert.ok(rootGradle.includes("com.github.triplet.play"));
+    assert.ok(appGradle.includes("com.github.triplet.play"));
+    assert.ok(appGradle.includes("publishReleaseWithBump"));
+    assert.ok(appGradle.includes("playStatus"));
+    assert.ok(appGradle.includes("bumpVersionPatch"));
+    assert.ok(appGradle.includes("generateReleaseNotes"));
+
+    for (const rel of [
+      "version.properties",
+      "CHANGELOG.txt",
+      "upload_GPConsole.sh",
+      "run_tests.sh",
+      "scripts/build_apk.sh",
+      "../scripts/secrets.sh",
+      "../scripts/generate_changelog.py",
+      "../scripts/tag_release.sh",
+    ]) {
+      assert.ok(fs.existsSync(path.join(ROOT_DIR, rel)), `Missing expected runner/config file: ${rel}`);
+    }
   });
 
   it("AndroidManifest.xml declares leanback, touchscreen=false, tv_banner, and minimal permissions", () => {

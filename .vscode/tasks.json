@@ -2,6 +2,117 @@
   "version": "2.0.0",
   "tasks": [
     {
+      "label": "🚀 Chromecast: Deploy to Google Play (Auto-Bump)",
+      "type": "shell",
+      "command": "${workspaceFolder}/chromecast/upload_GPConsole.sh",
+      "options": {
+        "cwd": "${workspaceFolder}/chromecast"
+      },
+      "group": {
+        "kind": "build",
+        "isDefault": false
+      },
+      "detail": "Полный релиз: автоинкремент patch-версии, генерация release notes из CHANGELOG.txt, сборка подписанного AAB, деплой в Google Play (alpha), git-тег и копирование в dist/",
+      "problemMatcher": [],
+      "presentation": {
+        "echo": true,
+        "reveal": "always",
+        "focus": false,
+        "panel": "shared",
+        "showReuseMessage": true,
+        "clear": true
+      }
+    },
+    {
+      "label": "📊 Chromecast: Google Play Live Status (playStatus)",
+      "type": "shell",
+      "command": "${workspaceFolder}/chromecast/upload_GPConsole.sh",
+      "args": ["--status"],
+      "options": {
+        "cwd": "${workspaceFolder}/chromecast"
+      },
+      "detail": "Проверка live-статуса треков Google Play (alpha, internal, beta, production) и загруженных AAB",
+      "problemMatcher": [],
+      "presentation": {
+        "echo": true,
+        "reveal": "always",
+        "focus": false,
+        "panel": "shared",
+        "showReuseMessage": true,
+        "clear": true
+      }
+    },
+    {
+      "label": "🚀 Chromecast: Deploy Current Version (No Bump)",
+      "type": "shell",
+      "command": "${workspaceFolder}/chromecast/upload_GPConsole.sh",
+      "args": ["--no-bump"],
+      "options": {
+        "cwd": "${workspaceFolder}/chromecast"
+      },
+      "detail": "Публикация текущей версии без изменения version.properties в Google Play (alpha)",
+      "problemMatcher": [],
+      "presentation": {
+        "echo": true,
+        "reveal": "always",
+        "focus": false,
+        "panel": "shared",
+        "showReuseMessage": true,
+        "clear": true
+      }
+    },
+    {
+      "label": "🧪 Chromecast: Unit & Release Tests",
+      "type": "shell",
+      "command": "${workspaceFolder}/chromecast/run_tests.sh",
+      "args": ["--unit", "--open"],
+      "options": {
+        "cwd": "${workspaceFolder}/chromecast"
+      },
+      "group": {
+        "kind": "test",
+        "isDefault": false
+      },
+      "detail": "Юнит-тесты Kotlin и проверки релиза с открытием HTML-отчета",
+      "problemMatcher": [],
+      "presentation": {
+        "echo": true,
+        "reveal": "always",
+        "focus": false,
+        "panel": "shared",
+        "showReuseMessage": true,
+        "clear": true
+      }
+    },
+    {
+      "label": "📦 Chromecast: Build Local Release (AAB + APK)",
+      "type": "shell",
+      "command": "${workspaceFolder}/chromecast/scripts/build_apk.sh",
+      "args": ["release"],
+      "options": {
+        "cwd": "${workspaceFolder}/chromecast"
+      },
+      "detail": "Локальная сборка подписанных AAB и APK в chromecast/dist/",
+      "problemMatcher": [],
+      "presentation": {
+        "echo": true,
+        "reveal": "always",
+        "focus": false,
+        "panel": "shared",
+        "showReuseMessage": true,
+        "clear": true
+      }
+    },
+    {
+      "label": "Chromecast: Deploy to Chromecast (ADB)",
+      "type": "npm",
+      "script": "tv:deploy",
+      "options": {
+        "cwd": "${workspaceFolder}/chromecast"
+      },
+      "problemMatcher": []
+    },
+    {
       "label": "Tizen: Start 51\" Smart TV Emulator",
       "type": "npm",
       "script": "start",
@@ -43,42 +154,6 @@
       "group": {
         "kind": "test",
         "isDefault": true
-      },
-      "problemMatcher": []
-    },
-    {
-      "label": "Chromecast: Deploy to Chromecast (ADB)",
-      "type": "npm",
-      "script": "tv:deploy",
-      "options": {
-        "cwd": "${workspaceFolder}/chromecast"
-      },
-      "problemMatcher": []
-    },
-    {
-      "label": "Chromecast: Build Signed Release (.aab + .apk)",
-      "type": "npm",
-      "script": "build:release",
-      "options": {
-        "cwd": "${workspaceFolder}/chromecast"
-      },
-      "problemMatcher": []
-    },
-    {
-      "label": "Chromecast: Prepare Google Play Release",
-      "type": "npm",
-      "script": "store:prepare",
-      "options": {
-        "cwd": "${workspaceFolder}/chromecast"
-      },
-      "problemMatcher": []
-    },
-    {
-      "label": "Chromecast: Run Automated Tests",
-      "type": "npm",
-      "script": "test",
-      "options": {
-        "cwd": "${workspaceFolder}/chromecast"
       },
       "problemMatcher": []
     }

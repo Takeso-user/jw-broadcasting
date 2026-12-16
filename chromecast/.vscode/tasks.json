@@ -1,0 +1,130 @@
+{
+  "version": "2.0.0",
+  "tasks": [
+    {
+      "label": "🚀 Google Play: Deploy & Auto-Bump (alpha)",
+      "type": "shell",
+      "command": "${workspaceFolder}/upload_GPConsole.sh",
+      "group": {
+        "kind": "build",
+        "isDefault": false
+      },
+      "detail": "Полный релиз: автоинкремент patch-версии, генерация release notes из CHANGELOG.txt, сборка подписанного AAB, публикация в Google Play (alpha), git-тег и копирование в dist/",
+      "problemMatcher": [],
+      "presentation": {
+        "echo": true,
+        "reveal": "always",
+        "focus": false,
+        "panel": "shared",
+        "showReuseMessage": true,
+        "clear": true
+      }
+    },
+    {
+      "label": "📊 Google Play: Live Status Check (playStatus)",
+      "type": "shell",
+      "command": "${workspaceFolder}/upload_GPConsole.sh",
+      "args": ["--status"],
+      "detail": "Проверка live-статуса всех треков (alpha, internal, beta, production) и загруженных AAB в Google Play Console",
+      "problemMatcher": [],
+      "presentation": {
+        "echo": true,
+        "reveal": "always",
+        "focus": false,
+        "panel": "shared",
+        "showReuseMessage": true,
+        "clear": true
+      }
+    },
+    {
+      "label": "🚀 Google Play: Deploy Current Version (No Bump)",
+      "type": "shell",
+      "command": "${workspaceFolder}/upload_GPConsole.sh",
+      "args": ["--no-bump"],
+      "detail": "Публикация текущей версии в Google Play (alpha) без инкремента номера версии",
+      "problemMatcher": [],
+      "presentation": {
+        "echo": true,
+        "reveal": "always",
+        "focus": false,
+        "panel": "shared",
+        "showReuseMessage": true,
+        "clear": true
+      }
+    },
+    {
+      "label": "🧪 Tests: Unit & Release Tests (Fast)",
+      "type": "shell",
+      "command": "${workspaceFolder}/run_tests.sh",
+      "args": ["--unit", "--open"],
+      "group": {
+        "kind": "test",
+        "isDefault": true
+      },
+      "detail": "Юнит-тесты Kotlin (testDebugUnitTest) + проверки упаковки Google Play и открытие HTML-отчета",
+      "problemMatcher": [],
+      "presentation": {
+        "echo": true,
+        "reveal": "always",
+        "focus": false,
+        "panel": "shared",
+        "showReuseMessage": true,
+        "clear": true
+      }
+    },
+    {
+      "label": "📦 Build: Android TV APK (Debug)",
+      "type": "shell",
+      "command": "${workspaceFolder}/scripts/build_apk.sh",
+      "args": ["debug"],
+      "group": {
+        "kind": "build",
+        "isDefault": true
+      },
+      "detail": "Сборка отладочного APK в dist/JWVideo-debug.apk",
+      "problemMatcher": [],
+      "presentation": {
+        "echo": true,
+        "reveal": "always",
+        "focus": false,
+        "panel": "shared",
+        "showReuseMessage": true,
+        "clear": true
+      }
+    },
+    {
+      "label": "📦 Build: Local Release (AAB + APK)",
+      "type": "shell",
+      "command": "${workspaceFolder}/scripts/build_apk.sh",
+      "args": ["release"],
+      "group": {
+        "kind": "build",
+        "isDefault": false
+      },
+      "detail": "Локальная релизная сборка подписанных AAB и APK в dist/ без отправки в Google Play",
+      "problemMatcher": [],
+      "presentation": {
+        "echo": true,
+        "reveal": "always",
+        "focus": false,
+        "panel": "shared",
+        "showReuseMessage": true,
+        "clear": true
+      }
+    },
+    {
+      "label": "📺 Chromecast: Deploy to TV (ADB)",
+      "type": "npm",
+      "script": "tv:deploy",
+      "detail": "Сборка, установка и запуск JW Video на Chromecast по ADB",
+      "problemMatcher": []
+    },
+    {
+      "label": "🧹 Clean: Android Build Cache",
+      "type": "shell",
+      "command": "${workspaceFolder}/gradlew clean",
+      "detail": "Очистка кэша сборки Gradle",
+      "problemMatcher": []
+    }
+  ]
+}
