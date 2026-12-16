@@ -39,6 +39,7 @@ describe("Google Play Console (Android TV / Chromecast) release & packaging", ()
       "run_tests.sh",
       "scripts/build_apk.sh",
       "scripts/run_tv_emulator.sh",
+      "scripts/verify_tv_navigation_e2e.sh",
       "../scripts/secrets.sh",
       "../scripts/generate_changelog.py",
       "../scripts/tag_release.sh",

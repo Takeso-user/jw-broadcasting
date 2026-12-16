@@ -22,6 +22,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.CircularProgressIndicator
@@ -29,7 +30,9 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -523,7 +526,19 @@ fun TvVideoRailSection(
     onSeeAll: (() -> Unit)? = null,
     firstCardFocusRequester: FocusRequester? = null,
 ) {
-    val firstCardFocus = firstCardFocusRequester ?: remember { FocusRequester() }
+    val railListState = rememberLazyListState()
+    val totalRailItems = videos.size + if (onSeeAll != null) 1 else 0
+    var lastFocusedIndex by remember(totalRailItems) { mutableIntStateOf(0) }
+    val entryIndex by remember(totalRailItems) {
+        derivedStateOf {
+            TvFocusLogic.resolveRailEntryIndex(
+                visibleIndices = railListState.layoutInfo.visibleItemsInfo.map { it.index },
+                totalItems = totalRailItems,
+                lastFocusedIndex = lastFocusedIndex,
+            )
+        }
+    }
+    val railEntryFocus = firstCardFocusRequester ?: remember { FocusRequester() }
     val (hdrReqs, hdrNeighbors) = remember(onPlayAll != null, onShuffle != null, onSeeAll != null) {
         buildLinearFocusMap(
             listOf(
@@ -533,13 +548,19 @@ fun TvVideoRailSection(
             ),
         )
     }
+    val firstHeaderActionFocus = when {
+        onPlayAll != null -> hdrReqs["playAll"]
+        onShuffle != null -> hdrReqs["shuffle"]
+        onSeeAll != null -> hdrReqs["seeAll"]
+        else -> null
+    }
 
     fun headerActionMod(id: String): Modifier {
         val n = hdrNeighbors[id]
         return Modifier.linearFocusOrder(
             left = n?.left?.let(hdrReqs::get),
             right = n?.right?.let(hdrReqs::get),
-            down = if (videos.isNotEmpty()) firstCardFocus else null,
+            down = if (totalRailItems > 0) railEntryFocus else null,
         )
     }
 
@@ -613,6 +634,7 @@ fun TvVideoRailSection(
         }
 
         LazyRow(
+            state = railListState,
             contentPadding = PaddingValues(horizontal = TvDimens.SafeHorizontal),
             horizontalArrangement = Arrangement.spacedBy(16.dp),
         ) {
@@ -624,10 +646,14 @@ fun TvVideoRailSection(
                     media = media,
                     imageLoader = imageLoader,
                     onClick = { onPlayVideo(index) },
-                    focusRequester = if (index == 0) firstCardFocus else null,
+                    focusRequester = if (index == entryIndex) railEntryFocus else null,
                     modifier = Modifier
                         .width(236.dp)
+                        .onFocusChanged { if (it.isFocused) lastFocusedIndex = index }
                         .focusProperties {
+                            if (firstHeaderActionFocus != null) {
+                                up = firstHeaderActionFocus
+                            }
                             if (index == 0) {
                                 left = FocusRequester.Cancel
                             }
@@ -638,13 +664,21 @@ fun TvVideoRailSection(
                 )
             }
             if (onSeeAll != null) {
+                val seeAllIndex = videos.size
                 item(key = "see_all_card") {
                     TvSeeAllCard(
                         count = totalCount,
                         onClick = onSeeAll,
+                        focusRequester = if (seeAllIndex == entryIndex) railEntryFocus else null,
                         modifier = Modifier
                             .width(200.dp)
-                            .focusProperties { right = FocusRequester.Cancel },
+                            .onFocusChanged { if (it.isFocused) lastFocusedIndex = seeAllIndex }
+                            .focusProperties {
+                                if (firstHeaderActionFocus != null) {
+                                    up = firstHeaderActionFocus
+                                }
+                                right = FocusRequester.Cancel
+                            },
                     )
                 }
             }
@@ -738,6 +772,7 @@ private fun TvSeeAllCard(
     count: Int,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
+    focusRequester: FocusRequester? = null,
 ) {
     var isFocused by remember { mutableStateOf(false) }
     val shape = RoundedCornerShape(TvDimens.CardCorner)
@@ -745,6 +780,7 @@ private fun TvSeeAllCard(
     Box(
         modifier = modifier
             .height(192.dp)
+            .then(if (focusRequester != null) Modifier.focusRequester(focusRequester) else Modifier)
             .onFocusChanged { isFocused = it.isFocused }
             .clip(shape)
             .background(if (isFocused) TvColors.BgSurface else TvColors.BgCard)

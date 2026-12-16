@@ -2,6 +2,7 @@ package pl.sergiuszmalcew.jwvideo
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import pl.sergiuszmalcew.jwvideo.ui.CatalogInitialTarget
 import pl.sergiuszmalcew.jwvideo.ui.FocusSlot
@@ -205,5 +206,210 @@ class TvFocusNavigationTest {
         assertEquals("header_shuffle", TvFocusLogic.resolveVerticalSectionTarget(sections, 2, 1, VerticalDirection.UP))
         assertEquals("top_home", TvFocusLogic.resolveVerticalSectionTarget(sections, 1, 1, VerticalDirection.UP))
         assertNull(TvFocusLogic.resolveVerticalSectionTarget(sections, 0, 1, VerticalDirection.UP))
+    }
+
+    @Test
+    fun `rail entry index stays on composed visible card when card 0 scrolls off-screen`() {
+        // Initial load: card 0 visible & previously focused -> 0
+        assertEquals(
+            0,
+            TvFocusLogic.resolveRailEntryIndex(
+                visibleIndices = listOf(0, 1, 2, 3),
+                totalItems = 10,
+                lastFocusedIndex = 0,
+            ),
+        )
+
+        // Scrolled horizontally past card 0 (visible indices [2, 3, 4, 5]), lastFocused=0 recycled -> pick first visible (2)
+        assertEquals(
+            2,
+            TvFocusLogic.resolveRailEntryIndex(
+                visibleIndices = listOf(2, 3, 4, 5),
+                totalItems = 10,
+                lastFocusedIndex = 0,
+            ),
+        )
+
+        // Last focused card 4 is still visible -> return to card 4
+        assertEquals(
+            4,
+            TvFocusLogic.resolveRailEntryIndex(
+                visibleIndices = listOf(2, 3, 4, 5),
+                totalItems = 10,
+                lastFocusedIndex = 4,
+            ),
+        )
+
+        // Scrolled all the way to the SeeAll card (index 10 of 11 total items) -> stays attached on 10
+        assertEquals(
+            10,
+            TvFocusLogic.resolveRailEntryIndex(
+                visibleIndices = listOf(7, 8, 9, 10),
+                totalItems = 11,
+                lastFocusedIndex = 10,
+            ),
+        )
+
+        // Empty visible list during initial pre-layout frame -> safe fallback 0
+        assertEquals(
+            0,
+            TvFocusLogic.resolveRailEntryIndex(
+                visibleIndices = emptyList(),
+                totalItems = 5,
+                lastFocusedIndex = 2,
+            ),
+        )
+
+        // Empty rail -> -1
+        assertEquals(
+            -1,
+            TvFocusLogic.resolveRailEntryIndex(
+                visibleIndices = emptyList(),
+                totalItems = 0,
+                lastFocusedIndex = 0,
+            ),
+        )
+    }
+
+    @Test
+    fun `home screen reaches every TopBar, Hero, Latest, and Category node via D-Pad`() {
+        val topIds = listOf("top_home", "top_latest", "top_categories", "top_quality", "top_language")
+        val heroIds = listOf("hero_primary", "hero_secondary")
+        val latestHdrIds = listOf("latest_playAll", "latest_shuffle", "latest_seeAll")
+        val latestCardIds = listOf("latest_0", "latest_1", "latest_2", "latest_seeAllCard")
+        val catRow0 = listOf("cat_0", "cat_1", "cat_2", "cat_3")
+        val catRow1 = listOf("cat_4", "cat_5")
+
+        val graph = buildScreenFocusGraph(
+            rows = listOf(topIds, heroIds, latestHdrIds, latestCardIds, catRow0, catRow1),
+            railHeaderAndEntryPairs = listOf(latestHdrIds to "latest_0"),
+        )
+        val allExpected = (topIds + heroIds + latestHdrIds + latestCardIds + catRow0 + catRow1).toSet()
+        val reachable = TvFocusLogic.findReachableFocusNodes("hero_primary", graph)
+        assertEquals(allExpected, reachable)
+    }
+
+    @Test
+    fun `container category Nasha Organizatsiya reaches all buttons and scrolled rail cards via D-Pad`() {
+        val topIds = listOf("top_back", "top_home", "top_latest", "top_categories", "top_quality", "top_language")
+        val headerIds = listOf("hdr_playAll", "hdr_shuffle")
+        val rail1HdrIds = listOf("r1_playAll", "r1_shuffle", "r1_seeAll")
+        val rail1CardsVisibleAfterScroll = listOf("r1_card2", "r1_card3", "r1_card4", "r1_seeAllCard")
+        val rail2HdrIds = listOf("r2_playAll", "r2_shuffle", "r2_seeAll")
+        val rail2Cards = listOf("r2_card0", "r2_card1", "r2_card2", "r2_seeAllCard")
+
+        val entryR1 = rail1CardsVisibleAfterScroll[
+            TvFocusLogic.resolveRailEntryIndex(
+                visibleIndices = listOf(0, 1, 2, 3),
+                totalItems = rail1CardsVisibleAfterScroll.size,
+                lastFocusedIndex = 0,
+            ),
+        ]
+        val entryR2 = rail2Cards[
+            TvFocusLogic.resolveRailEntryIndex(
+                visibleIndices = listOf(0, 1, 2, 3),
+                totalItems = rail2Cards.size,
+                lastFocusedIndex = 0,
+            ),
+        ]
+
+        val graph = buildScreenFocusGraph(
+            rows = listOf(topIds, headerIds, rail1HdrIds, rail1CardsVisibleAfterScroll, rail2HdrIds, rail2Cards),
+            railHeaderAndEntryPairs = listOf(
+                rail1HdrIds to entryR1,
+                rail2HdrIds to entryR2,
+            ),
+        )
+        val allExpected = (topIds + headerIds + rail1HdrIds + rail1CardsVisibleAfterScroll + rail2HdrIds + rail2Cards).toSet()
+        val reachable = TvFocusLogic.findReachableFocusNodes(entryR1, graph)
+        assertEquals(allExpected, reachable)
+    }
+
+    @Test
+    fun `leaf category reaches all header actions, grid cards, and load more button`() {
+        val topIds = listOf("top_back", "top_home", "top_latest", "top_categories", "top_quality", "top_language")
+        val headerIds = listOf("hdr_playAll", "hdr_shuffle")
+        val row0 = listOf("v_0", "v_1", "v_2", "v_3")
+        val row1 = listOf("v_4", "v_5")
+        val loadMore = listOf("load_more")
+
+        val graph = buildScreenFocusGraph(rows = listOf(topIds, headerIds, row0, row1, loadMore))
+        val allExpected = (topIds + headerIds + row0 + row1 + loadMore).toSet()
+        val reachable = TvFocusLogic.findReachableFocusNodes("v_0", graph)
+        assertEquals(allExpected, reachable)
+    }
+
+    @Test
+    fun `player HUD reaches every enabled control button across gap plus timeline and back`() {
+        for (allEnabled in listOf(true, false)) {
+            val ctrlSlots = listOf(
+                FocusSlot("prev", allEnabled),
+                FocusSlot("rew5", true),
+                FocusSlot("playPause", true),
+                FocusSlot("fwd15", true),
+                FocusSlot("next", allEnabled),
+                FocusSlot("mute", true),
+                FocusSlot("cc", allEnabled),
+                FocusSlot("speed", true),
+                FocusSlot("quality", true),
+                FocusSlot("language", true),
+                FocusSlot("playlist", allEnabled),
+            )
+            val enabledCtrls = ctrlSlots.filter { it.enabled }.map { it.id }
+            val neighbors = TvFocusLogic.resolveLinearNeighbors(ctrlSlots)
+
+            val graph = mutableMapOf<String, MutableMap<String, String>>()
+            graph["back"] = mutableMapOf("DOWN" to "timeline")
+            graph["timeline"] = mutableMapOf("UP" to "back", "DOWN" to "playPause")
+            for (id in enabledCtrls) {
+                val n = neighbors.getValue(id)
+                val edges = mutableMapOf("UP" to "timeline")
+                n.left?.let { edges["LEFT"] = it }
+                n.right?.let { edges["RIGHT"] = it }
+                graph[id] = edges
+            }
+
+            val expected = (listOf("back", "timeline") + enabledCtrls).toSet()
+            val reachable = TvFocusLogic.findReachableFocusNodes("playPause", graph)
+            assertEquals(expected, reachable)
+            assertTrue("Expected at least 7 enabled player controls", enabledCtrls.size >= 7)
+        }
+    }
+
+    private fun buildScreenFocusGraph(
+        rows: List<List<String>>,
+        railHeaderAndEntryPairs: List<Pair<List<String>, String>> = emptyList(),
+    ): Map<String, Map<String, String>> {
+        val railEntryByHeader = mutableMapOf<String, String>()
+        for ((hdrIds, entryCard) in railHeaderAndEntryPairs) {
+            for (hdrId in hdrIds) {
+                railEntryByHeader[hdrId] = entryCard
+            }
+        }
+
+        val graph = LinkedHashMap<String, MutableMap<String, String>>()
+        for (rIdx in rows.indices) {
+            val row = rows[rIdx]
+            val neighbors = TvFocusLogic.resolveLinearNeighbors(row.map { FocusSlot(it, enabled = true) })
+            for (cIdx in row.indices) {
+                val id = row[cIdx]
+                val edges = LinkedHashMap<String, String>()
+                val n = neighbors[id]
+                n?.left?.let { edges["LEFT"] = it }
+                n?.right?.let { edges["RIGHT"] = it }
+
+                // Vertical Up
+                val upTarget = TvFocusLogic.resolveVerticalSectionTarget(rows, rIdx, cIdx, VerticalDirection.UP)
+                if (upTarget != null) edges["UP"] = upTarget
+
+                // Vertical Down: explicit rail entry takes priority for rail header buttons
+                val downTarget = railEntryByHeader[id]
+                    ?: TvFocusLogic.resolveVerticalSectionTarget(rows, rIdx, cIdx, VerticalDirection.DOWN)
+                if (downTarget != null) edges["DOWN"] = downTarget
+
+                graph[id] = edges
+            }
+        }
+        return graph
     }
 }

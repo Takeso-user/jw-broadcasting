@@ -23,6 +23,7 @@
     "version:bump:major": "bash ./gradlew bumpVersionMajor",
     "test:unit": "node runner/chromecast-cli.mjs test:unit",
     "test:release": "node --test tests/*.test.mjs",
+    "test:e2e:tv": "bash ./scripts/verify_tv_navigation_e2e.sh",
     "test": "node runner/chromecast-cli.mjs test"
   }
 }

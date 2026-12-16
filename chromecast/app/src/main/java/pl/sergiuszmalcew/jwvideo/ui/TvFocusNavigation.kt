@@ -116,6 +116,48 @@ object TvFocusLogic {
             else -> PlayerFocusTarget.HIDDEN_HUD_SINK
         }
     }
+
+    /**
+     * Picks an attached item index inside a horizontally scrolled rail so pressing Down from
+     * any rail header button always lands on a composed card even when card 0 is scrolled away.
+     */
+    fun resolveRailEntryIndex(
+        visibleIndices: List<Int>,
+        totalItems: Int,
+        lastFocusedIndex: Int,
+    ): Int {
+        if (totalItems <= 0) return -1
+        val validVisible = visibleIndices.filter { it in 0 until totalItems }
+        if (lastFocusedIndex in validVisible) return lastFocusedIndex
+        if (validVisible.isNotEmpty()) return validVisible.first()
+        return 0
+    }
+
+    /**
+     * Breadth-first reachability check over D-Pad navigation edges (UP/DOWN/LEFT/RIGHT)
+     * to verify every focusable element on a screen can be reached from [startId].
+     */
+    fun findReachableFocusNodes(
+        startId: String,
+        graph: Map<String, Map<String, String>>,
+    ): Set<String> {
+        if (startId !in graph) return emptySet()
+        val visited = LinkedHashSet<String>()
+        val queue = ArrayDeque<String>()
+        visited.add(startId)
+        queue.add(startId)
+        while (queue.isNotEmpty()) {
+            val cur = queue.removeFirst()
+            val edges = graph[cur].orEmpty()
+            for (next in edges.values) {
+                if (next !in visited) {
+                    visited.add(next)
+                    queue.add(next)
+                }
+            }
+        }
+        return visited
+    }
 }
 
 /**
