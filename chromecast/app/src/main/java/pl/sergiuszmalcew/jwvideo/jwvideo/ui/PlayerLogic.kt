@@ -1,9 +1,9 @@
-package com.serhiimaltsev.jwvideo.ui
+package pl.sergiuszmalcew.jwvideo.ui
 
-import com.serhiimaltsev.jwvideo.data.MediaFile
-import com.serhiimaltsev.jwvideo.data.MediaItem
-import com.serhiimaltsev.jwvideo.data.SubtitleCue
-import com.serhiimaltsev.jwvideo.data.pickStreamByQuality
+import pl.sergiuszmalcew.jwvideo.data.MediaFile
+import pl.sergiuszmalcew.jwvideo.data.MediaItem
+import pl.sergiuszmalcew.jwvideo.data.SubtitleCue
+import pl.sergiuszmalcew.jwvideo.data.pickStreamByQuality
 
 enum class PlayerDrawer {
     QUALITY,

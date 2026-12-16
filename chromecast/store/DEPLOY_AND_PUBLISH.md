@@ -47,5 +47,5 @@
    - **Android TV Banner (1280×720):** `store/icons/tv-banner-1280x720.png`
    - **Android TV Screenshots (1920×1080):** `store/screenshots/01-home.jpg` … `04-languages.jpg`
    - **Тексты (RU/EN/UK):** `store/metadata.md`
-   - **Privacy Policy:** разместите `store/privacy-policy.md` по публичной HTTPS-ссылке (например, GitHub Pages) и укажите URL в **Policy → App content → Privacy policy**.
+   - **Privacy Policy:** `https://takeso-user.github.io/jw-broadcasting/privacy-policy.html` (уже опубликовано через `docs/` на GitHub Pages) в **Policy → App content → Privacy policy**.
 5. Загрузите `chromecast/dist/JWVideo-release.aab` в трек **Production** (или **Internal testing** для мгновенной установки на свой Chromecast через Play Store до публичного релиза) и отправьте на проверку Google Play Android TV Review.

@@ -1,5 +1,5 @@
 {
   "chromecastIp": "192.168.1.60",
   "adbPort": 5555,
-  "applicationId": "com.serhiimaltsev.jwvideo"
+  "applicationId": "pl.sergiuszmalcew.jwvideo"
 }

@@ -1,4 +1,4 @@
-package com.serhiimaltsev.jwvideo.ui
+package pl.sergiuszmalcew.jwvideo.ui
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -28,9 +28,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.serhiimaltsev.jwvideo.data.CategoryItem
-import com.serhiimaltsev.jwvideo.data.ImageLoader
-import com.serhiimaltsev.jwvideo.data.MediaItem
+import pl.sergiuszmalcew.jwvideo.data.CategoryItem
+import pl.sergiuszmalcew.jwvideo.data.ImageLoader
+import pl.sergiuszmalcew.jwvideo.data.MediaItem
 
 @Composable
 fun HomeCatalogContent(

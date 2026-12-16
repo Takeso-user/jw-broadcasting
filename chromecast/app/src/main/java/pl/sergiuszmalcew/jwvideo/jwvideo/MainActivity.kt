@@ -1,4 +1,4 @@
-package com.serhiimaltsev.jwvideo
+package pl.sergiuszmalcew.jwvideo
 
 import android.os.Bundle
 import androidx.activity.ComponentActivity
@@ -23,25 +23,25 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewmodel.compose.viewModel
-import com.serhiimaltsev.jwvideo.data.DEFAULT_QUALITY_OPTIONS
-import com.serhiimaltsev.jwvideo.data.ImageLoader
-import com.serhiimaltsev.jwvideo.data.JwApiClient
-import com.serhiimaltsev.jwvideo.data.NetworkMonitor
-import com.serhiimaltsev.jwvideo.data.PreferencesStore
-import com.serhiimaltsev.jwvideo.ui.ActiveModal
-import com.serhiimaltsev.jwvideo.ui.ContainerCategoryContent
-import com.serhiimaltsev.jwvideo.ui.HomeCatalogContent
-import com.serhiimaltsev.jwvideo.ui.LeafCategoryContent
-import com.serhiimaltsev.jwvideo.ui.MainViewModel
-import com.serhiimaltsev.jwvideo.ui.NavEntry
-import com.serhiimaltsev.jwvideo.ui.PlayerScreen
-import com.serhiimaltsev.jwvideo.ui.ScreenContentState
-import com.serhiimaltsev.jwvideo.ui.TvColors
-import com.serhiimaltsev.jwvideo.ui.TvErrorScreen
-import com.serhiimaltsev.jwvideo.ui.TvLoadingScreen
-import com.serhiimaltsev.jwvideo.ui.TvModalHost
-import com.serhiimaltsev.jwvideo.ui.TvOfflineBanner
-import com.serhiimaltsev.jwvideo.ui.TvTopBar
+import pl.sergiuszmalcew.jwvideo.data.DEFAULT_QUALITY_OPTIONS
+import pl.sergiuszmalcew.jwvideo.data.ImageLoader
+import pl.sergiuszmalcew.jwvideo.data.JwApiClient
+import pl.sergiuszmalcew.jwvideo.data.NetworkMonitor
+import pl.sergiuszmalcew.jwvideo.data.PreferencesStore
+import pl.sergiuszmalcew.jwvideo.ui.ActiveModal
+import pl.sergiuszmalcew.jwvideo.ui.ContainerCategoryContent
+import pl.sergiuszmalcew.jwvideo.ui.HomeCatalogContent
+import pl.sergiuszmalcew.jwvideo.ui.LeafCategoryContent
+import pl.sergiuszmalcew.jwvideo.ui.MainViewModel
+import pl.sergiuszmalcew.jwvideo.ui.NavEntry
+import pl.sergiuszmalcew.jwvideo.ui.PlayerScreen
+import pl.sergiuszmalcew.jwvideo.ui.ScreenContentState
+import pl.sergiuszmalcew.jwvideo.ui.TvColors
+import pl.sergiuszmalcew.jwvideo.ui.TvErrorScreen
+import pl.sergiuszmalcew.jwvideo.ui.TvLoadingScreen
+import pl.sergiuszmalcew.jwvideo.ui.TvModalHost
+import pl.sergiuszmalcew.jwvideo.ui.TvOfflineBanner
+import pl.sergiuszmalcew.jwvideo.ui.TvTopBar
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -106,7 +106,7 @@ private fun JWVideoTvApp(
     vm: MainViewModel,
     api: JwApiClient,
     imageLoader: ImageLoader,
-    state: com.serhiimaltsev.jwvideo.ui.AppUiState,
+    state: pl.sergiuszmalcew.jwvideo.ui.AppUiState,
     onExitApp: () -> Unit,
 ) {
     val activeTab = when (val entry = state.currentEntry) {

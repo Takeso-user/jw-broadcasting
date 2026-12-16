@@ -1,6 +1,6 @@
 # Keep Gson data models for JW Mediator API responses
--keep class com.serhiimaltsev.jwvideo.data.** { *; }
--keepclassmembers class com.serhiimaltsev.jwvideo.data.** { *; }
+-keep class pl.sergiuszmalcew.jwvideo.data.** { *; }
+-keepclassmembers class pl.sergiuszmalcew.jwvideo.data.** { *; }
 
 # Gson generic signatures & annotations
 -keepattributes Signature

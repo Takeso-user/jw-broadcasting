@@ -1,4 +1,4 @@
-package com.serhiimaltsev.jwvideo.data
+package pl.sergiuszmalcew.jwvideo.data
 
 data class LanguageItem(
     val code: String = "",

@@ -7,13 +7,15 @@
 ## Общие параметры приложения
 
 - **App Name (`<= 30` симв.):** `JW Video`
-- **Application ID (`applicationId`):** `com.serhiimaltsev.jwvideo`
+- **Application ID (`applicationId`):** `pl.sergiuszmalcew.jwvideo`
 - **Version:** `1.0.0` (`versionCode: 1`)
 - **Form Factor:** **Android TV** (Chromecast with Google TV HD / 4K, Google TV Streamer, Android TV 7.0+)
 - **Category:** `Video Players & Editors` (`VIDEO_PLAYERS`)
 - **Age / Content Rating:** `Everyone` / `PEGI 3`
 - **Price:** `Free` (бесплатно, без встроенных покупок и рекламы)
 - **App Access / Login:** All functionality is available without special access (учётная запись не требуется)
+- **Website:** `https://takeso-user.github.io/jw-broadcasting/`
+- **Privacy Policy:** `https://takeso-user.github.io/jw-broadcasting/privacy-policy.html`
 
 ---
 

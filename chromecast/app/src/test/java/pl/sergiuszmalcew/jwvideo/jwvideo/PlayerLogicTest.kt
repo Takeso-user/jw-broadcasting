@@ -1,9 +1,9 @@
-package com.serhiimaltsev.jwvideo
+package pl.sergiuszmalcew.jwvideo
 
-import com.serhiimaltsev.jwvideo.data.SubtitleCue
-import com.serhiimaltsev.jwvideo.ui.PlayerBackOutcome
-import com.serhiimaltsev.jwvideo.ui.PlayerDrawer
-import com.serhiimaltsev.jwvideo.ui.PlayerLogic
+import pl.sergiuszmalcew.jwvideo.data.SubtitleCue
+import pl.sergiuszmalcew.jwvideo.ui.PlayerBackOutcome
+import pl.sergiuszmalcew.jwvideo.ui.PlayerDrawer
+import pl.sergiuszmalcew.jwvideo.ui.PlayerLogic
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test

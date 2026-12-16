@@ -1,6 +1,7 @@
 # Privacy Policy — JW Video (Chromecast / Google TV / Android TV)
 
 **Effective date:** December 16, 2026
+**Public URL:** https://takeso-user.github.io/jw-broadcasting/privacy-policy.html
 
 ## 1. Overview
 **JW Video** is a free streaming application for Chromecast with Google TV and Android TV devices. We respect your privacy and designed the application to operate without user accounts, tracking, advertising, or analytics.

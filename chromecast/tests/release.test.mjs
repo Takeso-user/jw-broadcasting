@@ -13,7 +13,7 @@ import {
 describe("Google Play Console (Android TV / Chromecast) release & packaging", () => {
   it("app/build.gradle.kts defines valid applicationId, SDK levels, and release version", () => {
     const cfg = parseAppGradle();
-    assert.equal(cfg.appId, "com.serhiimaltsev.jwvideo");
+    assert.equal(cfg.appId, "pl.sergiuszmalcew.jwvideo");
     assert.ok(cfg.minSdk >= 21 && cfg.minSdk <= 26);
     assert.ok(cfg.targetSdk >= 35);
     assert.ok(cfg.versionCode >= 1);

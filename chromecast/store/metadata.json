@@ -1,6 +1,6 @@
 {
   "appName": "JW Video",
-  "applicationId": "com.serhiimaltsev.jwvideo",
+  "applicationId": "pl.sergiuszmalcew.jwvideo",
   "versionCode": 1,
   "versionName": "1.0.0",
   "minSdk": 24,

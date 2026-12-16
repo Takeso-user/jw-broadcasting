@@ -28,11 +28,11 @@ val hasReleaseSigning = releaseStoreFile != null &&
     !releaseKeyPassword.isNullOrBlank()
 
 android {
-    namespace = "com.serhiimaltsev.jwvideo"
+    namespace = "pl.sergiuszmalcew.jwvideo"
     compileSdk = 37
 
     defaultConfig {
-        applicationId = "com.serhiimaltsev.jwvideo"
+        applicationId = "pl.sergiuszmalcew.jwvideo"
         minSdk = 24
         targetSdk = 36
         versionCode = 1

@@ -1,4 +1,4 @@
-package com.serhiimaltsev.jwvideo.data
+package pl.sergiuszmalcew.jwvideo.data
 
 import android.graphics.BitmapFactory
 import android.util.LruCache

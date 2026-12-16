@@ -1,4 +1,4 @@
-package com.serhiimaltsev.jwvideo.ui
+package pl.sergiuszmalcew.jwvideo.ui
 
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp

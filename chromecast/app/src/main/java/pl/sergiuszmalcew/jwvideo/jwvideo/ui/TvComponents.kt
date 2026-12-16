@@ -1,4 +1,4 @@
-package com.serhiimaltsev.jwvideo.ui
+package pl.sergiuszmalcew.jwvideo.ui
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
@@ -49,11 +49,11 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.serhiimaltsev.jwvideo.data.CategoryItem
-import com.serhiimaltsev.jwvideo.data.ImageLoader
-import com.serhiimaltsev.jwvideo.data.MediaItem
-import com.serhiimaltsev.jwvideo.data.formatDuration
-import com.serhiimaltsev.jwvideo.data.getBestImage
+import pl.sergiuszmalcew.jwvideo.data.CategoryItem
+import pl.sergiuszmalcew.jwvideo.data.ImageLoader
+import pl.sergiuszmalcew.jwvideo.data.MediaItem
+import pl.sergiuszmalcew.jwvideo.data.formatDuration
+import pl.sergiuszmalcew.jwvideo.data.getBestImage
 
 @Composable
 fun NetworkImage(

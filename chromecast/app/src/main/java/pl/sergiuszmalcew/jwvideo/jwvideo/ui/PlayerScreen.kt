@@ -1,4 +1,4 @@
-package com.serhiimaltsev.jwvideo.ui
+package pl.sergiuszmalcew.jwvideo.ui
 
 import android.app.Activity
 import android.view.SurfaceView
@@ -68,19 +68,19 @@ import androidx.media3.common.Player
 import androidx.media3.common.VideoSize
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.session.MediaSession
-import com.serhiimaltsev.jwvideo.data.ImageLoader
-import com.serhiimaltsev.jwvideo.data.JwApiClient
-import com.serhiimaltsev.jwvideo.data.LanguageItem
-import com.serhiimaltsev.jwvideo.data.MediaFile
-import com.serhiimaltsev.jwvideo.data.MediaItem
-import com.serhiimaltsev.jwvideo.data.SubtitleCue
-import com.serhiimaltsev.jwvideo.data.formatDuration
-import com.serhiimaltsev.jwvideo.data.getBestImage
-import com.serhiimaltsev.jwvideo.data.getSubtitleUrl
-import com.serhiimaltsev.jwvideo.data.getVideoStreams
-import com.serhiimaltsev.jwvideo.data.parseWebVtt
-import com.serhiimaltsev.jwvideo.data.pickStreamByQuality
-import com.serhiimaltsev.jwvideo.data.sortLanguagesWithPopular
+import pl.sergiuszmalcew.jwvideo.data.ImageLoader
+import pl.sergiuszmalcew.jwvideo.data.JwApiClient
+import pl.sergiuszmalcew.jwvideo.data.LanguageItem
+import pl.sergiuszmalcew.jwvideo.data.MediaFile
+import pl.sergiuszmalcew.jwvideo.data.MediaItem
+import pl.sergiuszmalcew.jwvideo.data.SubtitleCue
+import pl.sergiuszmalcew.jwvideo.data.formatDuration
+import pl.sergiuszmalcew.jwvideo.data.getBestImage
+import pl.sergiuszmalcew.jwvideo.data.getSubtitleUrl
+import pl.sergiuszmalcew.jwvideo.data.getVideoStreams
+import pl.sergiuszmalcew.jwvideo.data.parseWebVtt
+import pl.sergiuszmalcew.jwvideo.data.pickStreamByQuality
+import pl.sergiuszmalcew.jwvideo.data.sortLanguagesWithPopular
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 

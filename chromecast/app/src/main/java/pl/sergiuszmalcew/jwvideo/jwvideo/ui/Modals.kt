@@ -1,4 +1,4 @@
-package com.serhiimaltsev.jwvideo.ui
+package pl.sergiuszmalcew.jwvideo.ui
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -44,9 +44,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.serhiimaltsev.jwvideo.data.DEFAULT_QUALITY_OPTIONS
-import com.serhiimaltsev.jwvideo.data.LanguageItem
-import com.serhiimaltsev.jwvideo.data.sortLanguagesWithPopular
+import pl.sergiuszmalcew.jwvideo.data.DEFAULT_QUALITY_OPTIONS
+import pl.sergiuszmalcew.jwvideo.data.LanguageItem
+import pl.sergiuszmalcew.jwvideo.data.sortLanguagesWithPopular
 
 @Composable
 fun TvModalHost(
