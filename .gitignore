@@ -1,6 +1,27 @@
-dist/
-.env
-runner/config.local.json
+# General
 .DS_Store
+node_modules/
+
+# Samsung Smart TV (Tizen)
+tizen/dist/
+tizen/.env
+tizen/RELEASE_STATE.md
+tizen/runner/config.local.json
 *.wgt
 *.eml
+
+# Chromecast with Google TV (Android TV)
+chromecast/.gradle/
+chromecast/build/
+chromecast/app/build/
+chromecast/dist/
+chromecast/local.properties
+chromecast/keystore/
+chromecast/keystore.properties
+chromecast/.env
+chromecast/RELEASE_STATE.md
+chromecast/runner/config.local.json
+*.jks
+*.keystore
+*.apk
+*.aab

@@ -1,29 +1,25 @@
-# JW Video — Samsung Smart TV (Tizen)
+# JW Video — Smart TV & Chromecast
 
-Минималистичное Smart TV приложение для онлайн-стриминга свободнодоступных видео с удобной навигацией с пульта.
+Минималистичное TV-приложение для онлайн-стриминга свободнодоступной видеотеки на большом экране без авторизации и скачивания файлов.
 
-## Возможности
-- **Исключительно стриминг**: воспроизведение потокового видео из сети без скачивания файлов.
-- **Полный каталог**: Избранное, Новые видео, все категории и вложенные подкатегории, «Начать просмотр», «Воспроизвести все», «В случайном порядке», «Смотреть все».
-- **Плеер**: Play/Pause, перемотка `-5с` / `+15с` и по полосе прогресса, предыдущее/следующее видео, автопереход по очереди, отключение звука, WebVTT-субтитры, скорость воспроизведения (`0.75×`–`2×`), выбор качества (`Авто`, `720p`, `480p`, `360p`, `240p`), переключение языка конкретного видео и всего каталога.
-- **Соответствие требованиям Samsung TV QA**: диалог подтверждения выхода по `Back` на главном экране, отслеживание потери интернет-соединения, полная поддержка пульта Samsung Smart Remote (`keyCode 10009` + медиа-клавиши).
+## Платформы
 
-## Команды раннера
+- **[tizen/](tizen/README.md)** — веб-приложение для **Samsung Smart TV (Tizen 5.5+)** с упаковкой в `.wgt`, эмулятором 51" ТВ, деплоем через `sdb`/`tizen` и публикацией в Samsung Apps TV Seller Office.
+- **[chromecast/](chromecast/README.md)** — нативное приложение для **Chromecast with Google TV / Android TV** (Kotlin + Jetpack Compose + Media3 ExoPlayer) со сборкой `.aab`/`.apk`, деплоем по ADB и публикацией в Google Play Console (Android TV).
+
+## Быстрый старт
+
+### Samsung Smart TV (Tizen)
 ```bash
-npm start                                       # запуск локального эмулятора 51" телевизора
-npm test                                        # запуск всех автотестов (API, навигация, плеер, релиз)
-npm run tv:connect -- 192.168.1.50              # подключение к вашему Samsung TV (Developer Mode)
-npm run tv:duid -- 192.168.1.50                 # получить DUID телевизора для сертификата
-npm run build:wgt -- --profile MyCert           # собрать и подписать dist/*.wgt
-npm run tv:deploy -- 192.168.1.50 --profile MyCert  # собрать, установить и запустить на реальном ТВ
-npm run store:prepare                           # проверить все ассеты/иконки/скриншоты и подготовить релиз
-npm run store:open                              # открыть Samsung Apps TV Seller Office
+cd tizen
+npm test
+npm start
 ```
 
-## Подготовка к публикации и запуск на своём ТВ
-Полная пошаговая инструкция и готовые материалы для Samsung Apps TV Seller Office:
-- [store/DEPLOY_AND_PUBLISH.md](store/DEPLOY_AND_PUBLISH.md) — Developer Mode на ТВ, сертификат, деплой и загрузка в Store
-- [store/metadata.md](store/metadata.md) — описания на RU / EN / UK и QA тест-сценарий
-- [store/privacy-policy.md](store/privacy-policy.md) — политика конфиденциальности
-- `store/icons/` — официальные иконки (`512×423`, `1920×1080` FG RGBA и BG RGB)
-- `store/screenshots/` — 4 реальных скриншота `1920×1080` JPG (< 500 КБ)
+### Chromecast with Google TV (Android TV)
+```bash
+cd chromecast
+npm test
+npm run store:prepare
+npm run tv:deploy -- <CHROMECAST_IP>
+```

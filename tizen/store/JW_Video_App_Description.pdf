@@ -1,0 +1,172 @@
+%PDF-1.4
+1 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>
+endobj
+2 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold >>
+endobj
+3 0 obj
+<< /Type /Pages /Kids [5 0 R 7 0 R] /Count 2 >>
+endobj
+4 0 obj
+<< /Length 2084 >>
+stream
+BT
+/F2 18 Tf
+1 0 0 1 54 780 Tm
+(JW Video - Samsung Smart TV App Description) Tj
+/F1 11 Tf
+1 0 0 1 54 752 Tm
+(App ID: 3202612053020  |  Package: videotek01.JWVideo  |  Version: 1.0.0) Tj
+/F1 11 Tf
+1 0 0 1 54 731 Tm
+(Platform: Tizen TV 5.5+ \(Samsung Smart TV 2020+\)  |  Billing: Free  |  Login: Not Required) Tj
+/F2 13 Tf
+1 0 0 1 54 690 Tm
+(1. APPLICATION OVERVIEW) Tj
+/F1 11 Tf
+1 0 0 1 54 667 Tm
+(JW Video is a minimalist, remote-first streaming web application for Samsung Smart TV.) Tj
+/F1 11 Tf
+1 0 0 1 54 646 Tm
+(It allows viewers to browse and stream publicly available videos directly over HTTPS) Tj
+/F1 11 Tf
+1 0 0 1 54 625 Tm
+(without local file downloads or user accounts.) Tj
+/F2 13 Tf
+1 0 0 1 54 584 Tm
+(2. MAIN SCREENS & USER FLOW) Tj
+/F1 11 Tf
+1 0 0 1 54 561 Tm
+(- Top Navigation Bar: Back button \(on inner screens\), Home, Latest Videos, Categories,) Tj
+/F1 11 Tf
+1 0 0 1 54 540 Tm
+(  Default Quality selector \(Auto / 720p / 480p / 360p / 240p\), and Language selector.) Tj
+/F1 11 Tf
+1 0 0 1 54 519 Tm
+(- Home Screen: Featured Hero Spotlight \(Watch / Watch Now continuous stream\),) Tj
+/F1 11 Tf
+1 0 0 1 54 498 Tm
+(  Latest Videos horizontal rail \(Play All / Shuffle / See All\), and Video Categories grid.) Tj
+/F1 11 Tf
+1 0 0 1 54 477 Tm
+(- Category Screen: Breadcrumb trail, Play All / Shuffle actions, Featured banner,) Tj
+/F1 11 Tf
+1 0 0 1 54 456 Tm
+(  horizontal subcategory rails, and full 4-column leaf category grids with pagination.) Tj
+/F1 11 Tf
+1 0 0 1 54 435 Tm
+(- Full-Screen Streaming Player: Auto-hiding OSD HUD with scrubbable timeline,) Tj
+/F1 11 Tf
+1 0 0 1 54 414 Tm
+(  Prev / -5s / Play-Pause / +15s / Next, Mute, WebVTT Subtitles \(CC\), Speed \(0.75x-2x\),) Tj
+/F1 11 Tf
+1 0 0 1 54 393 Tm
+(  Quality selector \(preserves playback time\), Per-Video Language selector, and Playlist queue.) Tj
+/F1 11 Tf
+1 0 0 1 54 372 Tm
+(- Language Modal: Popular languages pinned at top + search filter across available languages.) Tj
+/F1 11 Tf
+1 0 0 1 54 351 Tm
+(- Exit Confirmation Modal: Shown when pressing Return/Back on Home screen \(Stay / Exit\).) Tj
+ET
+endstream
+endobj
+5 0 obj
+<< /Type /Page /Parent 3 0 R /MediaBox [0 0 612 842] /Resources << /Font << /F1 1 0 R /F2 2 0 R >> >> /Contents 4 0 R >>
+endobj
+6 0 obj
+<< /Length 2347 >>
+stream
+BT
+/F2 13 Tf
+1 0 0 1 54 780 Tm
+(3. SAMSUNG SMART REMOTE KEY MAP) Tj
+/F1 11 Tf
+1 0 0 1 54 757 Tm
+(- Directional Arrows \(Up/Down/Left/Right\): Instant O\(1\) spatial & row focus navigation.) Tj
+/F1 11 Tf
+1 0 0 1 54 736 Tm
+(  In player with HUD hidden: Left = -5s, Right = +15s, Up/Down = show HUD.) Tj
+/F1 11 Tf
+1 0 0 1 54 715 Tm
+(  On player timeline bar: Left = -10s, Right = +10s.) Tj
+/F1 11 Tf
+1 0 0 1 54 694 Tm
+(- OK / Enter: Open focused category, play video, toggle Play/Pause, or confirm menu option.) Tj
+/F1 11 Tf
+1 0 0 1 54 673 Tm
+(- Return / Back \(keyCode 10009\):) Tj
+/F1 11 Tf
+1 0 0 1 54 652 Tm
+(    * Inside Player: 1st press closes open drawer -> 2nd press hides HUD -> 3rd press exits player.) Tj
+/F1 11 Tf
+1 0 0 1 54 631 Tm
+(    * Inside Category / Modal: Returns to previous screen and restores previous focus.) Tj
+/F1 11 Tf
+1 0 0 1 54 610 Tm
+(    * On Home Screen: Scrolls to top if scrolled, otherwise opens Exit Confirmation modal.) Tj
+/F1 11 Tf
+1 0 0 1 54 589 Tm
+(- Media Keys: MediaPlayPause, MediaPlay, MediaPause, MediaStop, MediaRewind \(-5s\),) Tj
+/F1 11 Tf
+1 0 0 1 54 568 Tm
+(  MediaFastForward \(+15s\), MediaTrackPrevious, MediaTrackNext.) Tj
+/F2 13 Tf
+1 0 0 1 54 527 Tm
+(4. TECHNICAL & STREAMING SPECIFICATIONS) Tj
+/F1 11 Tf
+1 0 0 1 54 504 Tm
+(- Streaming Protocol: Progressive HTTPS \(HTTP 206 byte-range seeking\), strictly streaming-only.) Tj
+/F1 11 Tf
+1 0 0 1 54 483 Tm
+(- Video/Audio: H.264 / AAC in MP4 container via native HTML5 <video> element.) Tj
+/F1 11 Tf
+1 0 0 1 54 462 Tm
+(- Subtitles: WebVTT \(.vtt\) rendered natively via <track kind="subtitles">.) Tj
+/F1 11 Tf
+1 0 0 1 54 441 Tm
+(- Privileges \(config.xml\): internet, tv.inputdevice \(minimal required set only\).) Tj
+/F1 11 Tf
+1 0 0 1 54 420 Tm
+(- Privacy: Zero personal data collected; only localStorage language/quality/CC preferences.) Tj
+/F2 13 Tf
+1 0 0 1 54 379 Tm
+(5. QA TEST INSTRUCTIONS & NETWORK HANDLING) Tj
+/F1 11 Tf
+1 0 0 1 54 356 Tm
+(- Test Account: No account or login required. App opens directly to Home screen.) Tj
+/F1 11 Tf
+1 0 0 1 54 335 Tm
+(- Geo IP Block: Not used \(Unuse\).) Tj
+/F1 11 Tf
+1 0 0 1 54 314 Tm
+(- Offline Behavior: Disconnecting TV network displays an on-screen network alert banner) Tj
+/F1 11 Tf
+1 0 0 1 54 293 Tm
+(  and Retry option without crashing; reconnecting automatically restores playback/catalog.) Tj
+ET
+endstream
+endobj
+7 0 obj
+<< /Type /Page /Parent 3 0 R /MediaBox [0 0 612 842] /Resources << /Font << /F1 1 0 R /F2 2 0 R >> >> /Contents 6 0 R >>
+endobj
+8 0 obj
+<< /Type /Catalog /Pages 3 0 R >>
+endobj
+xref
+0 9
+0000000000 65535 f 
+0000000009 00000 n 
+0000000079 00000 n 
+0000000154 00000 n 
+0000000217 00000 n 
+0000002353 00000 n 
+0000002489 00000 n 
+0000004888 00000 n 
+0000005024 00000 n 
+trailer
+<< /Size 9 /Root 8 0 R >>
+startxref
+5073
+%%EOF
