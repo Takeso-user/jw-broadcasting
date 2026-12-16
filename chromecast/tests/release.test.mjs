@@ -30,6 +30,7 @@ describe("Google Play Console (Android TV / Chromecast) release & packaging", ()
     assert.ok(appGradle.includes("playStatus"));
     assert.ok(appGradle.includes("bumpVersionPatch"));
     assert.ok(appGradle.includes("generateReleaseNotes"));
+    assert.ok(appGradle.includes("runTvEmulator"));
 
     for (const rel of [
       "version.properties",
@@ -37,6 +38,7 @@ describe("Google Play Console (Android TV / Chromecast) release & packaging", ()
       "upload_GPConsole.sh",
       "run_tests.sh",
       "scripts/build_apk.sh",
+      "scripts/run_tv_emulator.sh",
       "../scripts/secrets.sh",
       "../scripts/generate_changelog.py",
       "../scripts/tag_release.sh",

@@ -11,6 +11,7 @@
     "build:release": "node runner/chromecast-cli.mjs build:release",
     "tv:connect": "node runner/chromecast-cli.mjs connect",
     "tv:deploy": "node runner/chromecast-cli.mjs deploy",
+    "tv:emulator": "bash ./scripts/run_tv_emulator.sh",
     "store:prepare": "node runner/chromecast-cli.mjs store:prepare",
     "store:open": "node runner/chromecast-cli.mjs store:open",
     "play:status": "bash ./upload_GPConsole.sh --status",

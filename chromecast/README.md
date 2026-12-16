@@ -22,10 +22,12 @@
 ./gradlew bumpVersionMinor                         # Поднять minor-версию (и versionCode)
 ./gradlew bumpVersionMajor                         # Поднять major-версию (и versionCode)
 ./gradlew generateReleaseNotes                     # Экспорт заметок из CHANGELOG.txt (до 500 символов)
+./gradlew runTvEmulator                            # Запустить приложение в эмуляторе Google TV / Android TV
 ```
 
 ### Через shell-раннеры (`chromecast/`):
 ```bash
+./scripts/run_tv_emulator.sh                       # Собрать debug APK и запустить на Google TV / Android TV эмуляторе
 ./upload_GPConsole.sh                              # Автоинкремент patch + загрузка в alpha
 ./upload_GPConsole.sh --status                     # Проверка live-статуса в Google Play Console
 ./upload_GPConsole.sh --track=internal             # Публикация в указанный трек
@@ -50,6 +52,7 @@ npm run play:status                                # Статус Google Play Co
 npm run play:publish                               # Релиз в Google Play с автоинкрементом
 npm run tv:connect -- 192.168.1.60                 # Подключиться к Chromecast по ADB
 npm run tv:deploy -- 192.168.1.60                  # Собрать, установить и запустить на Chromecast
+npm run tv:emulator                                # Запустить в эмуляторе Google TV / Android TV
 npm run store:prepare                              # Проверить ассеты/манифест и собрать релиз .aab/.apk
 ```
 

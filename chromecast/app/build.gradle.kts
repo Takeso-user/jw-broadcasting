@@ -610,3 +610,11 @@ tasks.register("playStatus") {
         println("\n==========================================")
     }
 }
+
+tasks.register<Exec>("runTvEmulator") {
+    notCompatibleWithConfigurationCache("Launches external Android TV emulator script")
+    group = "application"
+    description = "Собирает debug APK, запускает Google TV / Android TV эмулятор и открывает JW Video"
+    workingDir = rootProject.projectDir
+    commandLine("bash", rootProject.file("scripts/run_tv_emulator.sh").absolutePath)
+}
