@@ -2,6 +2,84 @@
   "version": "0.2.0",
   "configurations": [
     {
+      "name": "🚀 Chromecast: Upload New Version to Google Play (Auto-Bump)",
+      "type": "node-terminal",
+      "request": "launch",
+      "command": "${workspaceFolder}/chromecast/upload_GPConsole.sh"
+    },
+    {
+      "name": "📊 Chromecast: Google Play Live Status",
+      "type": "node-terminal",
+      "request": "launch",
+      "command": "${workspaceFolder}/chromecast/upload_GPConsole.sh --status"
+    },
+    {
+      "name": "🚀 Chromecast: Upload Current Version to Google Play (No Bump)",
+      "type": "node-terminal",
+      "request": "launch",
+      "command": "${workspaceFolder}/chromecast/upload_GPConsole.sh --no-bump"
+    },
+    {
+      "name": "📺 Chromecast: Run Android TV Emulator",
+      "type": "node-terminal",
+      "request": "launch",
+      "command": "${workspaceFolder}/chromecast/scripts/run_tv_emulator.sh"
+    },
+    {
+      "name": "🧪 Chromecast: E2E D-Pad Navigation Test (Emulator)",
+      "type": "node-terminal",
+      "request": "launch",
+      "command": "${workspaceFolder}/chromecast/scripts/verify_tv_navigation_e2e.sh"
+    },
+    {
+      "name": "🧪 Chromecast: Unit & Release Tests",
+      "type": "node-terminal",
+      "request": "launch",
+      "command": "${workspaceFolder}/chromecast/run_tests.sh --unit --open"
+    },
+    {
+      "name": "📦 Chromecast: Build Local Release (.aab + .apk)",
+      "type": "node-terminal",
+      "request": "launch",
+      "command": "${workspaceFolder}/chromecast/scripts/build_apk.sh release"
+    },
+    {
+      "name": "📦 Chromecast: Build Debug APK",
+      "type": "node-terminal",
+      "request": "launch",
+      "command": "${workspaceFolder}/chromecast/scripts/build_apk.sh debug"
+    },
+    {
+      "name": "Chromecast: Deploy & Launch (ADB)",
+      "type": "node",
+      "request": "launch",
+      "program": "${workspaceFolder}/chromecast/runner/chromecast-cli.mjs",
+      "args": ["deploy"],
+      "cwd": "${workspaceFolder}/chromecast",
+      "console": "integratedTerminal",
+      "internalConsoleOptions": "neverOpen"
+    },
+    {
+      "name": "Chromecast: Prepare Google Play Release",
+      "type": "node",
+      "request": "launch",
+      "program": "${workspaceFolder}/chromecast/runner/chromecast-cli.mjs",
+      "args": ["store:prepare"],
+      "cwd": "${workspaceFolder}/chromecast",
+      "console": "integratedTerminal",
+      "internalConsoleOptions": "neverOpen"
+    },
+    {
+      "name": "Chromecast: Open Google Play Console",
+      "type": "node",
+      "request": "launch",
+      "program": "${workspaceFolder}/chromecast/runner/chromecast-cli.mjs",
+      "args": ["store:open"],
+      "cwd": "${workspaceFolder}/chromecast",
+      "console": "integratedTerminal",
+      "internalConsoleOptions": "neverOpen"
+    },
+    {
       "name": "Tizen TV: Deploy & Launch on Samsung TV",
       "type": "node",
       "request": "launch",
@@ -66,66 +144,6 @@
       "request": "launch",
       "runtimeArgs": ["--test", "tests/*.test.mjs"],
       "cwd": "${workspaceFolder}/tizen",
-      "console": "integratedTerminal",
-      "internalConsoleOptions": "neverOpen"
-    },
-    {
-      "name": "Chromecast: Deploy & Launch (ADB)",
-      "type": "node",
-      "request": "launch",
-      "program": "${workspaceFolder}/chromecast/runner/chromecast-cli.mjs",
-      "args": ["deploy"],
-      "cwd": "${workspaceFolder}/chromecast",
-      "console": "integratedTerminal",
-      "internalConsoleOptions": "neverOpen"
-    },
-    {
-      "name": "Chromecast: Build Signed Release (.aab + .apk)",
-      "type": "node",
-      "request": "launch",
-      "program": "${workspaceFolder}/chromecast/runner/chromecast-cli.mjs",
-      "args": ["build:release"],
-      "cwd": "${workspaceFolder}/chromecast",
-      "console": "integratedTerminal",
-      "internalConsoleOptions": "neverOpen"
-    },
-    {
-      "name": "Chromecast: Build Debug APK",
-      "type": "node",
-      "request": "launch",
-      "program": "${workspaceFolder}/chromecast/runner/chromecast-cli.mjs",
-      "args": ["build:debug"],
-      "cwd": "${workspaceFolder}/chromecast",
-      "console": "integratedTerminal",
-      "internalConsoleOptions": "neverOpen"
-    },
-    {
-      "name": "Chromecast: Prepare Google Play Release",
-      "type": "node",
-      "request": "launch",
-      "program": "${workspaceFolder}/chromecast/runner/chromecast-cli.mjs",
-      "args": ["store:prepare"],
-      "cwd": "${workspaceFolder}/chromecast",
-      "console": "integratedTerminal",
-      "internalConsoleOptions": "neverOpen"
-    },
-    {
-      "name": "Chromecast: Open Google Play Console",
-      "type": "node",
-      "request": "launch",
-      "program": "${workspaceFolder}/chromecast/runner/chromecast-cli.mjs",
-      "args": ["store:open"],
-      "cwd": "${workspaceFolder}/chromecast",
-      "console": "integratedTerminal",
-      "internalConsoleOptions": "neverOpen"
-    },
-    {
-      "name": "Chromecast: Run All Automated Tests",
-      "type": "node",
-      "request": "launch",
-      "program": "${workspaceFolder}/chromecast/runner/chromecast-cli.mjs",
-      "args": ["test"],
-      "cwd": "${workspaceFolder}/chromecast",
       "console": "integratedTerminal",
       "internalConsoleOptions": "neverOpen"
     }
