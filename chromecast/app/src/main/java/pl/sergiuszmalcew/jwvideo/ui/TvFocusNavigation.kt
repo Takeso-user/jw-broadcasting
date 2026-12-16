@@ -1,6 +1,9 @@
 package pl.sergiuszmalcew.jwvideo.ui
 
 import androidx.compose.foundation.focusGroup
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
@@ -215,4 +218,33 @@ fun buildLinearFocusMap(
         entries.map { (id, enabled) -> FocusSlot(id, enabled) },
     )
     return requesters to neighbors
+}
+
+/**
+ * Tracks which LazyColumn sections are currently composed so explicit up/down
+ * FocusRequesters never point to detached/recycled items.
+ */
+class FocusAttachmentTracker {
+    private val attached = mutableStateMapOf<String, Boolean>()
+
+    fun isAttached(id: String): Boolean = attached[id] == true
+
+    fun markAttached(id: String, value: Boolean) {
+        if (value) {
+            attached[id] = true
+        } else {
+            attached.remove(id)
+        }
+    }
+}
+
+@Composable
+fun TrackFocusAttachment(
+    tracker: FocusAttachmentTracker,
+    id: String,
+) {
+    DisposableEffect(tracker, id) {
+        tracker.markAttached(id, true)
+        onDispose { tracker.markAttached(id, false) }
+    }
 }

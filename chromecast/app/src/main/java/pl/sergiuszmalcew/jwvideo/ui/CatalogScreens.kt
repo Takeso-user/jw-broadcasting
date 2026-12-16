@@ -11,8 +11,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyListState
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -29,6 +27,7 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -48,12 +47,25 @@ fun HomeCatalogContent(
     onOpenCategory: (String, String) -> Unit,
 ) {
     val listState = rememberLazyListState()
-    val firstCategoryFocus = remember { FocusRequester() }
     val data = state.data
     val featured = data.featuredVideos.firstOrNull() ?: data.latestVideos.firstOrNull()
     val featuredTitle = data.featuredCategory?.name ?: "ИЗБРАННОЕ"
     val latestTitle = data.latestCategory?.name ?: "Новые видео"
     val categoryRows = remember(data.categories) { data.categories.chunked(4) }
+
+    val tracker = remember { FocusAttachmentTracker() }
+    val heroFocus = if (featured != null) firstContentFocus else remember { FocusRequester() }
+    val latestHeaderFocus = remember { FocusRequester() }
+    val latestEntryFocus = if (featured == null && data.latestVideos.isNotEmpty()) {
+        firstContentFocus
+    } else {
+        remember { FocusRequester() }
+    }
+    val firstCategoryFocus = if (featured == null && data.latestVideos.isEmpty() && categoryRows.isNotEmpty()) {
+        firstContentFocus
+    } else {
+        remember { FocusRequester() }
+    }
 
     LaunchedEffect(Unit) {
         withFrameNanos { }
@@ -77,6 +89,12 @@ fun HomeCatalogContent(
     ) {
         if (featured != null) {
             item(key = "home_hero") {
+                TrackFocusAttachment(tracker, "home_hero")
+                val heroDown = when {
+                    data.latestVideos.isNotEmpty() && tracker.isAttached("home_latest") -> latestHeaderFocus
+                    categoryRows.isNotEmpty() && tracker.isAttached("home_cat_0") -> firstCategoryFocus
+                    else -> null
+                }
                 TvHeroBanner(
                     eyebrow = featuredTitle,
                     media = featured,
@@ -89,13 +107,17 @@ fun HomeCatalogContent(
                     onSecondary = {
                         onOpenPlayer(PlayerLogic.shufflePlaylist(state.watchAllQueue), 0, "Непрерывный просмотр")
                     },
-                    primaryFocusRequester = firstContentFocus,
+                    primaryFocusRequester = heroFocus,
+                    downFocusRequester = heroDown,
+                    primaryTestTag = "hero_primary",
+                    secondaryTestTag = "hero_secondary",
                 )
             }
         }
 
         if (data.latestVideos.isNotEmpty()) {
             item(key = "home_latest") {
+                TrackFocusAttachment(tracker, "home_latest")
                 TvVideoRailSection(
                     title = latestTitle,
                     totalCount = data.latestVideos.size,
@@ -107,7 +129,11 @@ fun HomeCatalogContent(
                         onOpenPlayer(PlayerLogic.shufflePlaylist(data.latestVideos), 0, "$latestTitle · Случайно")
                     },
                     onSeeAll = { onOpenCategory("LatestVideos", latestTitle) },
-                    firstCardFocusRequester = if (featured == null) firstContentFocus else null,
+                    firstCardFocusRequester = latestEntryFocus,
+                    headerFocusRequester = latestHeaderFocus,
+                    upFocusRequester = if (featured != null && tracker.isAttached("home_hero")) heroFocus else null,
+                    downFocusRequester = if (categoryRows.isNotEmpty() && tracker.isAttached("home_cat_0")) firstCategoryFocus else null,
+                    railTestTagPrefix = "latest",
                 )
             }
         }
@@ -120,16 +146,21 @@ fun HomeCatalogContent(
                 items = categoryRows,
                 key = { _, row -> row.joinToString("_") { it.key } },
             ) { rowIndex, row ->
+                val rowTag = "home_cat_$rowIndex"
+                TrackFocusAttachment(tracker, rowTag)
+                val upTarget = when {
+                    rowIndex == 0 && data.latestVideos.isNotEmpty() && tracker.isAttached("home_latest") -> latestEntryFocus
+                    rowIndex == 0 && featured != null && tracker.isAttached("home_hero") -> heroFocus
+                    else -> null
+                }
                 CategoryGridRow(
                     categories = row,
                     imageLoader = imageLoader,
                     onOpenCategory = onOpenCategory,
-                    firstCardFocusRequester = when {
-                        rowIndex == 0 && scrollToCategoriesTick > 0 -> firstCategoryFocus
-                        rowIndex == 0 && featured == null && data.latestVideos.isEmpty() -> firstContentFocus
-                        rowIndex == 0 -> firstCategoryFocus
-                        else -> null
-                    },
+                    firstCardFocusRequester = if (rowIndex == 0) firstCategoryFocus else null,
+                    upFocusRequester = upTarget,
+                    cardTagOffset = rowIndex * 4,
+                    cardTagPrefix = "cat",
                 )
             }
         }
@@ -151,18 +182,42 @@ fun ContainerCategoryContent(
     val nestedRows = remember(state.nestedContainers) { state.nestedContainers.chunked(4) }
     val hasHeaderActions = state.combinedQueue.isNotEmpty()
     val hasFeaturedHero = state.featuredSubCategory != null && state.featuredVideos.isNotEmpty()
+    val firstNonEmptyRailIdx = remember(state.rails) { state.rails.indexOfFirst { it.videos.isNotEmpty() } }
     val initialTarget = remember(
         hasFeaturedHero,
         nestedRows.size,
-        state.rails.size,
+        firstNonEmptyRailIdx,
         hasHeaderActions,
     ) {
         TvFocusLogic.resolveContainerInitialTarget(
             hasFeaturedHero = hasFeaturedHero,
             hasNestedContainers = nestedRows.isNotEmpty(),
-            hasRailVideos = state.rails.any { it.videos.isNotEmpty() },
+            hasRailVideos = firstNonEmptyRailIdx >= 0,
             hasHeaderActions = hasHeaderActions,
         )
+    }
+
+    val tracker = remember(cat.key) { FocusAttachmentTracker() }
+    val catHeaderFocus = remember(cat.key, initialTarget) {
+        if (initialTarget == CatalogInitialTarget.HEADER_PLAY_ALL) firstContentFocus else FocusRequester()
+    }
+    val heroPrimaryFocus = remember(cat.key, initialTarget) {
+        if (initialTarget == CatalogInitialTarget.HERO_PRIMARY) firstContentFocus else FocusRequester()
+    }
+    val firstNestedFocus = remember(cat.key, initialTarget) {
+        if (initialTarget == CatalogInitialTarget.FIRST_NESTED_CATEGORY) firstContentFocus else FocusRequester()
+    }
+    val railHeaderRequesters = remember(cat.key, state.rails.size) {
+        List(state.rails.size) { FocusRequester() }
+    }
+    val railEntryRequesters = remember(cat.key, state.rails.size, initialTarget, firstNonEmptyRailIdx) {
+        List(state.rails.size) { idx ->
+            if (idx == firstNonEmptyRailIdx && initialTarget == CatalogInitialTarget.FIRST_RAIL_VIDEO) {
+                firstContentFocus
+            } else {
+                FocusRequester()
+            }
+        }
     }
 
     LaunchedEffect(cat.key, initialTarget) {
@@ -187,13 +242,23 @@ fun ContainerCategoryContent(
         verticalArrangement = Arrangement.spacedBy(24.dp),
     ) {
         item(key = "container_header") {
+            if (hasHeaderActions) {
+                TrackFocusAttachment(tracker, "cat_header")
+            }
+            val headerDown = when {
+                hasFeaturedHero && tracker.isAttached("cat_hero") -> heroPrimaryFocus
+                nestedRows.isNotEmpty() && tracker.isAttached("nested_0") -> firstNestedFocus
+                state.rails.isNotEmpty() && tracker.isAttached("rail_0") -> railHeaderRequesters[0]
+                else -> null
+            }
             CategoryHeaderBlock(
                 breadcrumb = state.breadcrumb,
                 title = catTitle,
                 description = cat.description,
                 count = null,
                 hasActions = hasHeaderActions,
-                primaryFocusRequester = if (initialTarget == CatalogInitialTarget.HEADER_PLAY_ALL) firstContentFocus else null,
+                primaryFocusRequester = catHeaderFocus,
+                downFocusRequester = headerDown,
                 onHeaderFocused = scrollHeaderTop,
                 onPlayAll = { onOpenPlayer(state.combinedQueue, 0, catTitle) },
                 onShuffle = {
@@ -206,7 +271,13 @@ fun ContainerCategoryContent(
         val featuredVideo = state.featuredVideos.firstOrNull()
         if (featuredSub != null && featuredVideo != null) {
             item(key = "container_featured") {
+                TrackFocusAttachment(tracker, "cat_hero")
                 val subTitle = featuredSub.name ?: "ИЗБРАННОЕ"
+                val heroDown = when {
+                    nestedRows.isNotEmpty() && tracker.isAttached("nested_0") -> firstNestedFocus
+                    state.rails.isNotEmpty() && tracker.isAttached("rail_0") -> railHeaderRequesters[0]
+                    else -> null
+                }
                 TvHeroBanner(
                     eyebrow = subTitle,
                     media = featuredVideo,
@@ -224,7 +295,11 @@ fun ContainerCategoryContent(
                     } else {
                         null
                     },
-                    primaryFocusRequester = if (initialTarget == CatalogInitialTarget.HERO_PRIMARY) firstContentFocus else null,
+                    primaryFocusRequester = heroPrimaryFocus,
+                    upFocusRequester = if (hasHeaderActions && tracker.isAttached("cat_header")) catHeaderFocus else null,
+                    downFocusRequester = heroDown,
+                    primaryTestTag = "cat_hero_primary",
+                    secondaryTestTag = "cat_hero_secondary",
                 )
             }
         }
@@ -237,21 +312,45 @@ fun ContainerCategoryContent(
                 items = nestedRows,
                 key = { _, row -> "nested_" + row.joinToString("_") { it.key } },
             ) { rowIndex, row ->
+                val rowTag = "nested_$rowIndex"
+                TrackFocusAttachment(tracker, rowTag)
+                val upTarget = when {
+                    rowIndex == 0 && hasFeaturedHero && tracker.isAttached("cat_hero") -> heroPrimaryFocus
+                    rowIndex == 0 && hasHeaderActions && tracker.isAttached("cat_header") -> catHeaderFocus
+                    else -> null
+                }
+                val downTarget = if (rowIndex == nestedRows.lastIndex && state.rails.isNotEmpty() && tracker.isAttached("rail_0")) {
+                    railHeaderRequesters[0]
+                } else {
+                    null
+                }
                 CategoryGridRow(
                     categories = row,
                     imageLoader = imageLoader,
                     onOpenCategory = onOpenCategory,
-                    firstCardFocusRequester = if (rowIndex == 0 && initialTarget == CatalogInitialTarget.FIRST_NESTED_CATEGORY) {
-                        firstContentFocus
-                    } else {
-                        null
-                    },
+                    firstCardFocusRequester = if (rowIndex == 0) firstNestedFocus else null,
+                    upFocusRequester = upTarget,
+                    downFocusRequester = downTarget,
+                    cardTagOffset = rowIndex * 4,
+                    cardTagPrefix = "nested_cat",
                 )
             }
         }
 
         itemsIndexed(state.rails, key = { _, it -> it.id }) { railIndex, rail ->
-            val firstNonEmptyIdx = state.rails.indexOfFirst { it.videos.isNotEmpty() }
+            TrackFocusAttachment(tracker, "rail_$railIndex")
+            val upTarget = when {
+                railIndex > 0 && tracker.isAttached("rail_${railIndex - 1}") -> railEntryRequesters[railIndex - 1]
+                railIndex == 0 && nestedRows.isNotEmpty() && tracker.isAttached("nested_${nestedRows.lastIndex}") -> firstNestedFocus
+                railIndex == 0 && hasFeaturedHero && tracker.isAttached("cat_hero") -> heroPrimaryFocus
+                railIndex == 0 && hasHeaderActions && tracker.isAttached("cat_header") -> catHeaderFocus
+                else -> null
+            }
+            val downTarget = if (railIndex < state.rails.lastIndex && tracker.isAttached("rail_${railIndex + 1}")) {
+                railHeaderRequesters[railIndex + 1]
+            } else {
+                null
+            }
             TvVideoRailSection(
                 title = rail.title,
                 totalCount = rail.videos.size,
@@ -263,11 +362,11 @@ fun ContainerCategoryContent(
                     onOpenPlayer(PlayerLogic.shufflePlaylist(rail.videos), 0, "${rail.title} · Случайно")
                 },
                 onSeeAll = { onOpenCategory(rail.key, rail.title) },
-                firstCardFocusRequester = if (railIndex == firstNonEmptyIdx && initialTarget == CatalogInitialTarget.FIRST_RAIL_VIDEO) {
-                    firstContentFocus
-                } else {
-                    null
-                },
+                firstCardFocusRequester = railEntryRequesters[railIndex],
+                headerFocusRequester = railHeaderRequesters[railIndex],
+                upFocusRequester = upTarget,
+                downFocusRequester = downTarget,
+                railTestTagPrefix = "rail_$railIndex",
             )
         }
 
@@ -294,11 +393,20 @@ fun LeafCategoryContent(
     val indexedRows = remember(state.videos) {
         state.videos.mapIndexed { index, media -> index to media }.chunked(4)
     }
-    val initialTarget = remember(state.videos.isNotEmpty()) {
+    val hasHeaderActions = state.videos.isNotEmpty()
+    val initialTarget = remember(hasHeaderActions) {
         TvFocusLogic.resolveLeafInitialTarget(
-            hasVideos = state.videos.isNotEmpty(),
-            hasHeaderActions = state.videos.isNotEmpty(),
+            hasVideos = hasHeaderActions,
+            hasHeaderActions = hasHeaderActions,
         )
+    }
+
+    val tracker = remember(cat.key) { FocusAttachmentTracker() }
+    val catHeaderFocus = remember(cat.key, initialTarget) {
+        if (initialTarget == CatalogInitialTarget.HEADER_PLAY_ALL) firstContentFocus else FocusRequester()
+    }
+    val firstLeafCardFocus = remember(cat.key, initialTarget) {
+        if (initialTarget == CatalogInitialTarget.FIRST_LEAF_VIDEO) firstContentFocus else FocusRequester()
     }
 
     LaunchedEffect(cat.key, initialTarget) {
@@ -315,13 +423,17 @@ fun LeafCategoryContent(
         verticalArrangement = Arrangement.spacedBy(20.dp),
     ) {
         item(key = "leaf_header") {
+            if (hasHeaderActions) {
+                TrackFocusAttachment(tracker, "leaf_header")
+            }
             CategoryHeaderBlock(
                 breadcrumb = state.breadcrumb,
                 title = catTitle,
                 description = cat.description,
                 count = state.totalCount,
-                hasActions = state.videos.isNotEmpty(),
-                primaryFocusRequester = if (initialTarget == CatalogInitialTarget.HEADER_PLAY_ALL) firstContentFocus else null,
+                hasActions = hasHeaderActions,
+                primaryFocusRequester = catHeaderFocus,
+                downFocusRequester = if (indexedRows.isNotEmpty() && tracker.isAttached("leaf_row_0")) firstLeafCardFocus else null,
                 onHeaderFocused = {
                     scope.launch {
                         if (listState.firstVisibleItemIndex > 0 || listState.firstVisibleItemScrollOffset > 0) {
@@ -342,6 +454,9 @@ fun LeafCategoryContent(
             }
         } else {
             itemsIndexed(indexedRows, key = { _, row -> "leaf_row_${row.first().first}" }) { rowIndex, row ->
+                if (rowIndex == 0) {
+                    TrackFocusAttachment(tracker, "leaf_row_0")
+                }
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -355,14 +470,14 @@ fun LeafCategoryContent(
                                 media = pair.second,
                                 imageLoader = imageLoader,
                                 onClick = { onOpenPlayer(state.videos, pair.first, catTitle) },
-                                focusRequester = if (rowIndex == 0 && slot == 0 && initialTarget == CatalogInitialTarget.FIRST_LEAF_VIDEO) {
-                                    firstContentFocus
-                                } else {
-                                    null
-                                },
+                                focusRequester = if (rowIndex == 0 && slot == 0) firstLeafCardFocus else null,
                                 modifier = Modifier
                                     .weight(1f)
+                                    .testTag("leaf_card_${pair.first}")
                                     .focusProperties {
+                                        if (rowIndex == 0 && tracker.isAttached("leaf_header")) {
+                                            up = catHeaderFocus
+                                        }
                                         if (slot == 0) left = FocusRequester.Cancel
                                         if (slot == row.lastIndex) right = FocusRequester.Cancel
                                     },
@@ -391,6 +506,7 @@ fun LeafCategoryContent(
                         },
                         enabled = !state.isLoadingMore,
                         onClick = onLoadMore,
+                        modifier = Modifier.testTag("leaf_load_more"),
                     )
                 }
             }
@@ -406,6 +522,7 @@ private fun CategoryHeaderBlock(
     count: Int?,
     hasActions: Boolean,
     primaryFocusRequester: FocusRequester? = null,
+    downFocusRequester: FocusRequester? = null,
     onHeaderFocused: (() -> Unit)? = null,
     onPlayAll: () -> Unit,
     onShuffle: () -> Unit,
@@ -485,7 +602,12 @@ private fun CategoryHeaderBlock(
                         onClick = onPlayAll,
                         focusRequester = playAllFocus,
                         modifier = Modifier
-                            .linearFocusOrder(left = null, right = shuffleFocus)
+                            .testTag("cat_header_play_all")
+                            .linearFocusOrder(
+                                left = null,
+                                right = shuffleFocus,
+                                down = downFocusRequester,
+                            )
                             .onFocusChanged { if (it.isFocused) onHeaderFocused?.invoke() },
                     )
                     TvPillButton(
@@ -494,7 +616,12 @@ private fun CategoryHeaderBlock(
                         onClick = onShuffle,
                         focusRequester = shuffleFocus,
                         modifier = Modifier
-                            .linearFocusOrder(left = playAllFocus, right = null)
+                            .testTag("cat_header_shuffle")
+                            .linearFocusOrder(
+                                left = playAllFocus,
+                                right = null,
+                                down = downFocusRequester,
+                            )
                             .onFocusChanged { if (it.isFocused) onHeaderFocused?.invoke() },
                     )
                 }
@@ -540,6 +667,10 @@ private fun CategoryGridRow(
     imageLoader: ImageLoader,
     onOpenCategory: (String, String) -> Unit,
     firstCardFocusRequester: FocusRequester? = null,
+    upFocusRequester: FocusRequester? = null,
+    downFocusRequester: FocusRequester? = null,
+    cardTagOffset: Int = 0,
+    cardTagPrefix: String? = null,
 ) {
     Row(
         modifier = Modifier
@@ -557,7 +688,16 @@ private fun CategoryGridRow(
                     focusRequester = if (slot == 0) firstCardFocusRequester else null,
                     modifier = Modifier
                         .weight(1f)
+                        .then(
+                            if (cardTagPrefix != null) {
+                                Modifier.testTag("${cardTagPrefix}_${cardTagOffset + slot}")
+                            } else {
+                                Modifier
+                            },
+                        )
                         .focusProperties {
+                            if (upFocusRequester != null) up = upFocusRequester
+                            if (downFocusRequester != null) down = downFocusRequester
                             if (slot == 0) left = FocusRequester.Cancel
                             if (slot == categories.lastIndex) right = FocusRequester.Cancel
                         },

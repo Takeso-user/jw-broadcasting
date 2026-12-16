@@ -131,6 +131,14 @@ press_key 22 0.25; assert_focus_contains "nasha_org.hdr_shuffle" "В случа�
 press_key 20 0.3; assert_focus_contains "nasha_org.rail1_hdr" "Все|Случайно|Смотреть все"
 press_key 20 0.35; assert_focus_contains "nasha_org.rail1_card_entry" "7:48|Чего достигла наша организация|Поиск|Отчёт"
 
+# REGRESSION CHECK: Down -> Up and Down -> Down -> Up -> Up must NOT drift rightward!
+press_key 20 0.35; assert_focus_contains "nasha_org.drift_check_r2_hdr_1" "Все|Случайно"
+press_key 19 0.35; assert_focus_contains "nasha_org.drift_check_back_to_card0_1" "7:48|Чего достигла наша организация"
+press_key 20 0.35
+press_key 20 0.35; assert_focus_contains "nasha_org.drift_check_r2_card0" "7:08|Музей в бельгийском филиале"
+press_key 19 0.35; assert_focus_contains "nasha_org.drift_check_back_to_r2_hdr" "Все|Случайно"
+press_key 19 0.35; assert_focus_contains "nasha_org.drift_check_back_to_card0_2" "7:48|Чего достигла наша организация"
+
 # CRITICAL USER SCENARIO: Scroll Rail 1 past card 0 (RIGHT x 4), go UP to buttons,
 # then press DOWN from ALL three buttons (Все, Случайно, Смотреть все ->) and verify it enters a video card!
 for _ in 1 2 3 4; do press_key 22 0.3; done

@@ -49,6 +49,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -399,6 +400,10 @@ fun TvHeroBanner(
     onSecondary: (() -> Unit)? = null,
     compact: Boolean = false,
     primaryFocusRequester: FocusRequester? = null,
+    upFocusRequester: FocusRequester? = null,
+    downFocusRequester: FocusRequester? = null,
+    primaryTestTag: String? = null,
+    secondaryTestTag: String? = null,
 ) {
     val imgUrl = getBestImage(media.images, preferHero = true)
     val dur = media.durationFormattedHHMM?.takeIf { it.isNotBlank() } ?: formatDuration(media.duration)
@@ -475,10 +480,14 @@ fun TvHeroBanner(
                     onClick = onPrimary,
                     primary = true,
                     focusRequester = primaryBtnFocus,
-                    modifier = Modifier.linearFocusOrder(
-                        left = null,
-                        right = if (hasSecondary) secondaryBtnFocus else null,
-                    ),
+                    modifier = Modifier
+                        .then(if (primaryTestTag != null) Modifier.testTag(primaryTestTag) else Modifier)
+                        .linearFocusOrder(
+                            left = null,
+                            right = if (hasSecondary) secondaryBtnFocus else null,
+                            up = upFocusRequester,
+                            down = downFocusRequester,
+                        ),
                 )
                 if (!secondaryLabel.isNullOrBlank() && onSecondary != null) {
                     TvPillButton(
@@ -486,10 +495,14 @@ fun TvHeroBanner(
                         onClick = onSecondary,
                         primary = false,
                         focusRequester = secondaryBtnFocus,
-                        modifier = Modifier.linearFocusOrder(
-                            left = primaryBtnFocus,
-                            right = null,
-                        ),
+                        modifier = Modifier
+                            .then(if (secondaryTestTag != null) Modifier.testTag(secondaryTestTag) else Modifier)
+                            .linearFocusOrder(
+                                left = primaryBtnFocus,
+                                right = null,
+                                up = upFocusRequester,
+                                down = downFocusRequester,
+                            ),
                     )
                 }
             }
@@ -525,6 +538,10 @@ fun TvVideoRailSection(
     onShuffle: (() -> Unit)? = null,
     onSeeAll: (() -> Unit)? = null,
     firstCardFocusRequester: FocusRequester? = null,
+    headerFocusRequester: FocusRequester? = null,
+    upFocusRequester: FocusRequester? = null,
+    downFocusRequester: FocusRequester? = null,
+    railTestTagPrefix: String? = null,
 ) {
     val railListState = rememberLazyListState()
     val totalRailItems = videos.size + if (onSeeAll != null) 1 else 0
@@ -539,28 +556,38 @@ fun TvVideoRailSection(
         }
     }
     val railEntryFocus = firstCardFocusRequester ?: remember { FocusRequester() }
-    val (hdrReqs, hdrNeighbors) = remember(onPlayAll != null, onShuffle != null, onSeeAll != null) {
-        buildLinearFocusMap(
+    val firstHeaderId = when {
+        onPlayAll != null -> "playAll"
+        onShuffle != null -> "shuffle"
+        onSeeAll != null -> "seeAll"
+        else -> null
+    }
+    val hdrReqs = remember(firstHeaderId, headerFocusRequester) {
+        mapOf(
+            "playAll" to if (firstHeaderId == "playAll" && headerFocusRequester != null) headerFocusRequester else FocusRequester(),
+            "shuffle" to if (firstHeaderId == "shuffle" && headerFocusRequester != null) headerFocusRequester else FocusRequester(),
+            "seeAll" to if (firstHeaderId == "seeAll" && headerFocusRequester != null) headerFocusRequester else FocusRequester(),
+        )
+    }
+    val hdrNeighbors = remember(onPlayAll != null, onShuffle != null, onSeeAll != null) {
+        TvFocusLogic.resolveLinearNeighbors(
             listOf(
-                "playAll" to (onPlayAll != null),
-                "shuffle" to (onShuffle != null),
-                "seeAll" to (onSeeAll != null),
+                FocusSlot("playAll", onPlayAll != null),
+                FocusSlot("shuffle", onShuffle != null),
+                FocusSlot("seeAll", onSeeAll != null),
             ),
         )
     }
-    val firstHeaderActionFocus = when {
-        onPlayAll != null -> hdrReqs["playAll"]
-        onShuffle != null -> hdrReqs["shuffle"]
-        onSeeAll != null -> hdrReqs["seeAll"]
-        else -> null
-    }
+    val firstHeaderActionFocus = firstHeaderId?.let(hdrReqs::get)
 
     fun headerActionMod(id: String): Modifier {
         val n = hdrNeighbors[id]
-        return Modifier.linearFocusOrder(
+        val tagMod = if (railTestTagPrefix != null) Modifier.testTag("${railTestTagPrefix}_$id") else Modifier
+        return tagMod.linearFocusOrder(
             left = n?.left?.let(hdrReqs::get),
             right = n?.right?.let(hdrReqs::get),
-            down = if (totalRailItems > 0) railEntryFocus else null,
+            up = upFocusRequester,
+            down = if (totalRailItems > 0) railEntryFocus else downFocusRequester,
         )
     }
 
@@ -649,10 +676,16 @@ fun TvVideoRailSection(
                     focusRequester = if (index == entryIndex) railEntryFocus else null,
                     modifier = Modifier
                         .width(236.dp)
+                        .then(if (railTestTagPrefix != null) Modifier.testTag("${railTestTagPrefix}_card_$index") else Modifier)
                         .onFocusChanged { if (it.isFocused) lastFocusedIndex = index }
                         .focusProperties {
                             if (firstHeaderActionFocus != null) {
                                 up = firstHeaderActionFocus
+                            } else if (upFocusRequester != null) {
+                                up = upFocusRequester
+                            }
+                            if (downFocusRequester != null) {
+                                down = downFocusRequester
                             }
                             if (index == 0) {
                                 left = FocusRequester.Cancel
@@ -672,10 +705,16 @@ fun TvVideoRailSection(
                         focusRequester = if (seeAllIndex == entryIndex) railEntryFocus else null,
                         modifier = Modifier
                             .width(200.dp)
+                            .then(if (railTestTagPrefix != null) Modifier.testTag("${railTestTagPrefix}_see_all_card") else Modifier)
                             .onFocusChanged { if (it.isFocused) lastFocusedIndex = seeAllIndex }
                             .focusProperties {
                                 if (firstHeaderActionFocus != null) {
                                     up = firstHeaderActionFocus
+                                } else if (upFocusRequester != null) {
+                                    up = upFocusRequester
+                                }
+                                if (downFocusRequester != null) {
+                                    down = downFocusRequester
                                 }
                                 right = FocusRequester.Cancel
                             },
