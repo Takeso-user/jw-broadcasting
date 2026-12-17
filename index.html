@@ -131,6 +131,89 @@
         color: var(--muted);
         font-size: 14px;
       }
+      .changelog-section {
+        margin-bottom: 36px;
+      }
+      .changelog-header {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        flex-wrap: wrap;
+        margin-bottom: 16px;
+      }
+      .changelog-header h2 {
+        margin: 0;
+        font-size: 22px;
+      }
+      .lang-switch {
+        display: inline-flex;
+        gap: 6px;
+        background: var(--card);
+        border: 1px solid var(--border);
+        border-radius: 999px;
+        padding: 4px;
+      }
+      .lang-btn {
+        border: 0;
+        background: transparent;
+        color: var(--muted);
+        font-size: 12px;
+        font-weight: 600;
+        padding: 6px 12px;
+        border-radius: 999px;
+        cursor: pointer;
+      }
+      .lang-btn.active {
+        background: var(--accent);
+        color: #08090c;
+      }
+      .changelog-list {
+        display: flex;
+        flex-direction: column;
+        gap: 14px;
+      }
+      .changelog-card {
+        background: var(--card);
+        border: 1px solid var(--border);
+        border-radius: 16px;
+        padding: 20px 22px;
+      }
+      .changelog-meta {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        flex-wrap: wrap;
+        margin-bottom: 10px;
+      }
+      .changelog-ver {
+        font-size: 16px;
+        font-weight: 600;
+      }
+      .changelog-build {
+        display: inline-block;
+        margin-left: 8px;
+        padding: 2px 8px;
+        border-radius: 999px;
+        background: rgba(255, 255, 255, 0.08);
+        color: var(--accent);
+        font-size: 12px;
+        font-weight: 600;
+      }
+      .changelog-date {
+        color: var(--muted);
+        font-size: 13px;
+      }
+      .changelog-items {
+        margin: 0;
+        padding-left: 18px;
+        color: var(--muted);
+        font-size: 14px;
+      }
+      .changelog-items li {
+        margin-bottom: 4px;
+      }
       footer {
         border-top: 1px solid var(--border);
         padding-top: 24px;
@@ -153,6 +236,7 @@
         </a>
         <nav>
           <a href="./">Overview</a>
+          <a href="#changelog">Changelog</a>
           <a href="privacy-policy.html">Privacy Policy</a>
           <a href="https://github.com/Takeso-user/jw-broadcasting">GitHub</a>
         </nav>
@@ -190,6 +274,20 @@
         </div>
       </section>
 
+      <section class="changelog-section" id="changelog">
+        <div class="changelog-header">
+          <div>
+            <span class="badge">Chromecast / Android TV</span>
+            <h2 id="changelog-heading">Release History</h2>
+          </div>
+          <div class="lang-switch" role="tablist" aria-label="Changelog language">
+            <button type="button" class="lang-btn active" data-lang="ru">RU</button>
+            <button type="button" class="lang-btn" data-lang="en">EN</button>
+          </div>
+        </div>
+        <div class="changelog-list" id="changelog-list"></div>
+      </section>
+
       <footer>
         <span>Developer: Serhii Maltsev · Package: <code>pl.sergiuszmalcew.jwvideo</code></span>
         <span>
@@ -198,5 +296,51 @@
         </span>
       </footer>
     </div>
+    <script src="changelogs.js"></script>
+    <script>
+      (function () {
+        var currentLang = "ru";
+        var listEl = document.getElementById("changelog-list");
+        var headingEl = document.getElementById("changelog-heading");
+        var buttons = document.querySelectorAll(".lang-btn");
+
+        function render() {
+          var entries = (window.JW_VIDEO_CHANGELOGS && window.JW_VIDEO_CHANGELOGS.chromecast) || [];
+          headingEl.textContent = currentLang === "ru" ? "История обновлений" : "Release History";
+          listEl.innerHTML = entries
+            .map(function (entry) {
+              var items = (entry[currentLang] || entry.en || [])
+                .map(function (item) {
+                  return "<li>" + item + "</li>";
+                })
+                .join("");
+              var buildLabel = currentLang === "ru" ? "сборка " + entry.build : "build " + entry.build;
+              return (
+                '<article class="changelog-card">' +
+                '<div class="changelog-meta">' +
+                '<div><span class="changelog-ver">v' + entry.version + '</span>' +
+                '<span class="changelog-build">' + buildLabel + '</span></div>' +
+                '<span class="changelog-date">' + entry.date + '</span>' +
+                "</div>" +
+                '<ul class="changelog-items">' + items + "</ul>" +
+                "</article>"
+              );
+            })
+            .join("");
+        }
+
+        buttons.forEach(function (btn) {
+          btn.addEventListener("click", function () {
+            currentLang = btn.getAttribute("data-lang") || "ru";
+            buttons.forEach(function (b) {
+              b.classList.toggle("active", b === btn);
+            });
+            render();
+          });
+        });
+
+        render();
+      })();
+    </script>
   </body>
 </html>
