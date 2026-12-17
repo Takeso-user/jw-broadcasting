@@ -55,6 +55,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import pl.sergiuszmalcew.jwvideo.BuildConfig
 import pl.sergiuszmalcew.jwvideo.data.CategoryItem
 import pl.sergiuszmalcew.jwvideo.data.ImageLoader
 import pl.sergiuszmalcew.jwvideo.data.MediaItem
@@ -244,12 +245,23 @@ fun TvTopBar(
                         drawPath(path = path, color = TvColors.TextPrimary)
                     }
                 }
-                Text(
-                    text = "JW Video",
-                    color = TvColors.TextPrimary,
-                    fontSize = 18.sp,
-                    fontWeight = FontWeight.SemiBold,
-                )
+                Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
+                    Text(
+                        text = "JW Video",
+                        color = TvColors.TextPrimary,
+                        fontSize = 18.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        maxLines = 1,
+                    )
+                    Text(
+                        text = "v${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE}) · ${BuildConfig.BUILD_DATE}",
+                        color = TvColors.TextMuted,
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.Medium,
+                        maxLines = 1,
+                        modifier = Modifier.testTag("app_version_label"),
+                    )
+                }
             }
 
             TvNavTab(
