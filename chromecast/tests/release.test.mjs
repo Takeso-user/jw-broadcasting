@@ -87,6 +87,8 @@ describe("Google Play Console (Android TV / Chromecast) release & packaging", ()
     );
     assert.equal(manifest.includes("WRITE_EXTERNAL_STORAGE"), false);
     assert.equal(manifest.includes("READ_EXTERNAL_STORAGE"), false);
+    assert.equal(manifest.includes('android:scheme="jwvideo"'), true);
+    assert.equal(manifest.includes('android:host="open"'), true);
   });
 
   it("uses blockFocusWhen without propagating canFocus=true to LazyColumn containers", () => {

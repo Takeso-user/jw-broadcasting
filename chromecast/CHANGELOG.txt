@@ -11,6 +11,13 @@
 # - Скрипт generate_changelog.py берёт ТОЛЬКО самую верхнюю запись
 #   и экспортирует [ru] и [en] в app/src/main/play/release-notes/ (лимит 500 символов на язык).
 
+## 1.0.2 (build 3) | 2026-12-18
+[ru]
+• Добавлена поддержка deep link (`jwvideo://open`) для прямого запуска приложения на Chromecast через Android TV Remote, Home Assistant и автоматизации умного дома.
+
+[en]
+• Added deep link support (`jwvideo://open`) to launch the app directly on Chromecast via Android TV Remote, Home Assistant, and smart home automations.
+
 ## 1.0.1 (build 2) | 2026-12-17 | commits: d59c378, 0e8b82a, 213f25b
 [ru]
 • Исправлена навигация пультом (D-Pad): фокус больше не уходит в сторону при переходе вверх/вниз между рядами видео.
