@@ -1,0 +1,1 @@
+Minimalist video streaming for Chromecast & Google TV: quality & subtitles.

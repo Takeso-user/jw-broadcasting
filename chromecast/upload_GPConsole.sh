@@ -8,6 +8,8 @@
 # Примеры использования:
 #   ./upload_GPConsole.sh                      # Автоинкремент patch и публикация в alpha
 #   ./upload_GPConsole.sh --status             # Проверить live-статус треков и релизов в Google Play
+#   ./upload_GPConsole.sh --listings           # Загрузить тексты и скриншоты из app/src/main/play/listings/
+#   ./upload_GPConsole.sh --bootstrap-play     # Скачать текущее описание и графику из Google Play Console
 #   ./upload_GPConsole.sh --bump=minor         # Автоинкремент minor и публикация в alpha
 #   ./upload_GPConsole.sh --bump=major         # Автоинкремент major и публикация в alpha
 #   ./upload_GPConsole.sh --track=internal     # Публикация в указанный трек (internal / alpha / beta / production)
@@ -68,11 +70,22 @@ GRADLE_ARGS=()
 SELECTED_TRACK="alpha"
 HAS_EXPLICIT_TRACK=false
 PROMOTE_TO_TRACK=""
+IS_PLAY_METADATA_ONLY=false
 
 for arg in "$@"; do
     case "$arg" in
         --status|status)
             GRADLE_TASK="playStatus"
+            IS_PLAY_METADATA_ONLY=true
+            ;;
+        --listings|--publish-listings|listings)
+            GRADLE_TASK="publishReleaseListing"
+            IS_PLAY_METADATA_ONLY=true
+            ;;
+        --bootstrap-play|--bootstrap|bootstrap)
+            GRADLE_TASK="bootstrapReleaseListing"
+            GRADLE_ARGS+=("--no-products" "--no-subscriptions")
+            IS_PLAY_METADATA_ONLY=true
             ;;
         --track=*)
             SELECTED_TRACK="${arg#*=}"
@@ -97,7 +110,7 @@ for arg in "$@"; do
             GRADLE_ARGS+=("-PnoTag=true")
             ;;
         -h|--help)
-            echo "Usage: ./upload_GPConsole.sh [versionName] [--status] [--track=TRACK] [--promote-to=TRACK] [--bump=patch|minor|major] [--no-bump] [--no-tag]"
+            echo "Usage: ./upload_GPConsole.sh [versionName] [--status] [--listings] [--bootstrap-play] [--track=TRACK] [--promote-to=TRACK] [--bump=patch|minor|major] [--no-bump] [--no-tag]"
             echo "Default: auto-bump patch in version.properties, generate release notes, sign AAB, publish to Google Play track 'alpha'."
             exit 0
             ;;
@@ -111,7 +124,7 @@ for arg in "$@"; do
     esac
 done
 
-if [ "$GRADLE_TASK" != "playStatus" ] && [ "$HAS_EXPLICIT_TRACK" = false ] && [ -z "$PROMOTE_TO_TRACK" ]; then
+if [ "$IS_PLAY_METADATA_ONLY" = false ] && [ "$HAS_EXPLICIT_TRACK" = false ] && [ -z "$PROMOTE_TO_TRACK" ]; then
     GRADLE_ARGS+=("-Ptrack=${SELECTED_TRACK}")
 fi
 
@@ -135,7 +148,7 @@ if [ -x "$SECRETS_SCRIPT" ]; then
         fi
     fi
 
-    if [ "$GRADLE_TASK" != "playStatus" ] && [ -z "${ANDROID_KEYSTORE_PATH:-}" ] && [ ! -f "${SCRIPT_DIR}/keystore/upload-keystore.jks" ]; then
+    if [ "$IS_PLAY_METADATA_ONLY" = false ] && [ -z "${ANDROID_KEYSTORE_PATH:-}" ] && [ ! -f "${SCRIPT_DIR}/keystore/upload-keystore.jks" ]; then
         if "$SECRETS_SCRIPT" get-file "ANDROID_UPLOAD_KEYSTORE_B64" "${SECRETS_TMPDIR}/upload-keystore.jks" 2>/dev/null; then
             export ANDROID_KEYSTORE_PATH="${SECRETS_TMPDIR}/upload-keystore.jks"
             export ANDROID_KEYSTORE_PASSWORD="$("$SECRETS_SCRIPT" get ANDROID_KEYSTORE_PASSWORD 2>/dev/null || true)"

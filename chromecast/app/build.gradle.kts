@@ -146,7 +146,8 @@ val needsPlayApi = taskNames.any {
     it.contains("play", ignoreCase = true) ||
         it.contains("publish", ignoreCase = true) ||
         it.contains("promote", ignoreCase = true) ||
-        it.contains("bootstrap", ignoreCase = true)
+        it.contains("bootstrap", ignoreCase = true) ||
+        it.contains("listing", ignoreCase = true)
 }
 val needsReleaseSigning = taskNames.any {
     it.contains("release", ignoreCase = true) ||
@@ -621,4 +622,36 @@ tasks.register<Exec>("runTvEmulator") {
     description = "Собирает debug APK, запускает Google TV / Android TV эмулятор и открывает JW Video"
     workingDir = rootProject.projectDir
     commandLine("bash", rootProject.file("scripts/run_tv_emulator.sh").absolutePath)
+}
+
+tasks.register<Exec>("runPhoneEmulator") {
+    notCompatibleWithConfigurationCache("Launches external Android phone emulator script")
+    group = "application"
+    description = "Собирает debug APK, запускает Android-эмулятор смартфона и открывает JW Video"
+    workingDir = rootProject.projectDir
+    commandLine("bash", rootProject.file("scripts/run_emulator.sh").absolutePath, "phone")
+}
+
+tasks.register<Exec>("runTabletEmulator") {
+    notCompatibleWithConfigurationCache("Launches external Android tablet emulator script")
+    group = "application"
+    description = "Собирает debug APK, запускает Android-эмулятор планшета и открывает JW Video"
+    workingDir = rootProject.projectDir
+    commandLine("bash", rootProject.file("scripts/run_emulator.sh").absolutePath, "tablet")
+}
+
+tasks.register<Exec>("runPhysicalDevice") {
+    notCompatibleWithConfigurationCache("Launches external physical Android device runner script")
+    group = "application"
+    description = "Собирает debug APK, устанавливает и запускает JW Video на подключённом физическом устройстве"
+    workingDir = rootProject.projectDir
+    commandLine("bash", rootProject.file("scripts/run_device.sh").absolutePath)
+}
+
+tasks.register<Exec>("capturePhoneScreenshots") {
+    notCompatibleWithConfigurationCache("Captures phone screenshots from running emulator")
+    group = "publishing"
+    description = "Снимает 4 скриншота со смартфон-эмулятора и синхронизирует их в app/src/main/play/listings/"
+    workingDir = rootProject.projectDir
+    commandLine("bash", rootProject.file("scripts/capture_screenshots.sh").absolutePath)
 }

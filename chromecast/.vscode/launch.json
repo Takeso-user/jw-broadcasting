@@ -2,22 +2,16 @@
   "version": "0.2.0",
   "configurations": [
     {
-      "name": "🚀 Google Play: Upload New Version (Auto-Bump)",
+      "name": "📱 Run: Android Phone Emulator",
       "type": "node-terminal",
       "request": "launch",
-      "command": "${workspaceFolder}/upload_GPConsole.sh"
+      "command": "${workspaceFolder}/scripts/run_emulator.sh phone"
     },
     {
-      "name": "📊 Google Play: Live Status",
+      "name": "📱 Run: Android Tablet Emulator",
       "type": "node-terminal",
       "request": "launch",
-      "command": "${workspaceFolder}/upload_GPConsole.sh --status"
-    },
-    {
-      "name": "🚀 Google Play: Upload Current Version (No Bump)",
-      "type": "node-terminal",
-      "request": "launch",
-      "command": "${workspaceFolder}/upload_GPConsole.sh --no-bump"
+      "command": "${workspaceFolder}/scripts/run_emulator.sh tablet"
     },
     {
       "name": "📺 Run: Android TV Emulator",
@@ -26,16 +20,52 @@
       "command": "${workspaceFolder}/scripts/run_tv_emulator.sh"
     },
     {
-      "name": "🧪 Tests: E2E D-Pad Navigation (Emulator)",
+      "name": "📲 Run: Android Physical Device",
       "type": "node-terminal",
       "request": "launch",
-      "command": "${workspaceFolder}/scripts/verify_tv_navigation_e2e.sh"
+      "command": "${workspaceFolder}/scripts/run_device.sh"
     },
     {
-      "name": "🧪 Tests: Unit & Release (Fast + HTML Report)",
+      "name": "📸 Capture: Phone Screenshots (Emulator)",
       "type": "node-terminal",
       "request": "launch",
-      "command": "${workspaceFolder}/run_tests.sh --unit --open"
+      "command": "${workspaceFolder}/scripts/capture_screenshots.sh"
+    },
+    {
+      "name": "🚀 Google Play: Upload New Version (Auto-Bump)",
+      "type": "node-terminal",
+      "request": "launch",
+      "command": "${workspaceFolder}/upload_GPConsole.sh"
+    },
+    {
+      "name": "🚀 Google Play: Upload Current Version (No Bump)",
+      "type": "node-terminal",
+      "request": "launch",
+      "command": "${workspaceFolder}/upload_GPConsole.sh --no-bump"
+    },
+    {
+      "name": "🖼 Google Play: Upload Store Listing & Screenshots",
+      "type": "node-terminal",
+      "request": "launch",
+      "command": "${workspaceFolder}/upload_GPConsole.sh --listings"
+    },
+    {
+      "name": "⬇️ Google Play: Bootstrap Store Listing",
+      "type": "node-terminal",
+      "request": "launch",
+      "command": "${workspaceFolder}/upload_GPConsole.sh --bootstrap-play"
+    },
+    {
+      "name": "📊 Google Play: Live Status",
+      "type": "node-terminal",
+      "request": "launch",
+      "command": "${workspaceFolder}/upload_GPConsole.sh --status"
+    },
+    {
+      "name": "📦 Build: Android APK (Debug)",
+      "type": "node-terminal",
+      "request": "launch",
+      "command": "${workspaceFolder}/scripts/build_apk.sh debug"
     },
     {
       "name": "📦 Build: Local Release (.aab + .apk)",
@@ -44,10 +74,28 @@
       "command": "${workspaceFolder}/scripts/build_apk.sh release"
     },
     {
-      "name": "📦 Build: Debug APK",
+      "name": "🧪 Tests: Unit & Release (Fast + HTML Report)",
       "type": "node-terminal",
       "request": "launch",
-      "command": "${workspaceFolder}/scripts/build_apk.sh debug"
+      "command": "${workspaceFolder}/run_tests.sh --unit --open"
+    },
+    {
+      "name": "🧪 Tests: UI Tests (Emulator)",
+      "type": "node-terminal",
+      "request": "launch",
+      "command": "${workspaceFolder}/run_tests.sh --ui --open"
+    },
+    {
+      "name": "🧪 Tests: All Tests (Unit + UI)",
+      "type": "node-terminal",
+      "request": "launch",
+      "command": "${workspaceFolder}/run_tests.sh --all --open"
+    },
+    {
+      "name": "🧪 Tests: E2E D-Pad Navigation (TV Emulator)",
+      "type": "node-terminal",
+      "request": "launch",
+      "command": "${workspaceFolder}/scripts/verify_tv_navigation_e2e.sh"
     }
   ]
 }

@@ -2,6 +2,83 @@
   "version": "2.0.0",
   "tasks": [
     {
+      "label": "📱 Run: Android Phone Emulator",
+      "type": "shell",
+      "command": "${workspaceFolder}/scripts/run_emulator.sh",
+      "args": ["phone"],
+      "detail": "Запускает Android-эмулятор смартфона (Medium_Phone_API_37.0), собирает debug APK и открывает JW Video",
+      "problemMatcher": [],
+      "presentation": {
+        "echo": true,
+        "reveal": "always",
+        "focus": false,
+        "panel": "shared",
+        "showReuseMessage": true,
+        "clear": true
+      }
+    },
+    {
+      "label": "📱 Run: Android Tablet Emulator",
+      "type": "shell",
+      "command": "${workspaceFolder}/scripts/run_emulator.sh",
+      "args": ["tablet"],
+      "detail": "Запускает Android-эмулятор планшета (Small_Tablet), собирает debug APK и открывает JW Video",
+      "problemMatcher": [],
+      "presentation": {
+        "echo": true,
+        "reveal": "always",
+        "focus": false,
+        "panel": "shared",
+        "showReuseMessage": true,
+        "clear": true
+      }
+    },
+    {
+      "label": "📺 Run: Android TV Emulator",
+      "type": "shell",
+      "command": "${workspaceFolder}/scripts/run_tv_emulator.sh",
+      "detail": "Запускает Google TV / Android TV эмулятор (Chromecast_Google_TV), собирает debug APK и открывает JW Video",
+      "problemMatcher": [],
+      "presentation": {
+        "echo": true,
+        "reveal": "always",
+        "focus": false,
+        "panel": "shared",
+        "showReuseMessage": true,
+        "clear": true
+      }
+    },
+    {
+      "label": "📲 Run: Android Physical Device",
+      "type": "shell",
+      "command": "${workspaceFolder}/scripts/run_device.sh",
+      "detail": "Сборка, установка и запуск JW Video на подключённом физическом Android-устройстве",
+      "problemMatcher": [],
+      "presentation": {
+        "echo": true,
+        "reveal": "always",
+        "focus": false,
+        "panel": "shared",
+        "showReuseMessage": true,
+        "clear": true
+      }
+    },
+    {
+      "label": "📸 Capture: Phone Screenshots (Emulator)",
+      "type": "shell",
+      "command": "${workspaceFolder}/scripts/capture_screenshots.sh",
+      "detail": "Снимает 4 скриншота со смартфон-эмулятора и синхронизирует их в app/src/main/play/listings/",
+      "problemMatcher": [],
+      "presentation": {
+        "echo": true,
+        "reveal": "always",
+        "focus": false,
+        "panel": "shared",
+        "showReuseMessage": true,
+        "clear": true
+      }
+    },
+    {
       "label": "🚀 Google Play: Deploy & Auto-Bump (alpha)",
       "type": "shell",
       "command": "${workspaceFolder}/upload_GPConsole.sh",
@@ -21,11 +98,11 @@
       }
     },
     {
-      "label": "📊 Google Play: Live Status Check (playStatus)",
+      "label": "🚀 Google Play: Deploy Current Version (No Bump)",
       "type": "shell",
       "command": "${workspaceFolder}/upload_GPConsole.sh",
-      "args": ["--status"],
-      "detail": "Проверка live-статуса всех треков (alpha, internal, beta, production) и загруженных AAB в Google Play Console",
+      "args": ["--no-bump"],
+      "detail": "Публикация текущей версии в Google Play (alpha) без инкремента номера версии",
       "problemMatcher": [],
       "presentation": {
         "echo": true,
@@ -37,11 +114,43 @@
       }
     },
     {
-      "label": "🚀 Google Play: Deploy Current Version (No Bump)",
+      "label": "🖼 Google Play: Upload Store Listing & Screenshots",
       "type": "shell",
       "command": "${workspaceFolder}/upload_GPConsole.sh",
-      "args": ["--no-bump"],
-      "detail": "Публикация текущей версии в Google Play (alpha) без инкремента номера версии",
+      "args": ["--listings"],
+      "detail": "Загружает описания и скриншоты из app/src/main/play/listings/ в Google Play Console",
+      "problemMatcher": [],
+      "presentation": {
+        "echo": true,
+        "reveal": "always",
+        "focus": false,
+        "panel": "shared",
+        "showReuseMessage": true,
+        "clear": true
+      }
+    },
+    {
+      "label": "⬇️ Google Play: Bootstrap Store Listing",
+      "type": "shell",
+      "command": "${workspaceFolder}/upload_GPConsole.sh",
+      "args": ["--bootstrap-play"],
+      "detail": "Скачивает текущие описания и графику из Google Play Console в app/src/main/play/",
+      "problemMatcher": [],
+      "presentation": {
+        "echo": true,
+        "reveal": "always",
+        "focus": false,
+        "panel": "shared",
+        "showReuseMessage": true,
+        "clear": true
+      }
+    },
+    {
+      "label": "📊 Google Play: Live Status Check (playStatus)",
+      "type": "shell",
+      "command": "${workspaceFolder}/upload_GPConsole.sh",
+      "args": ["--status"],
+      "detail": "Проверка live-статуса всех треков (alpha, internal, beta, production) и загруженных AAB в Google Play Console",
       "problemMatcher": [],
       "presentation": {
         "echo": true,
@@ -73,7 +182,62 @@
       }
     },
     {
-      "label": "📦 Build: Android TV APK (Debug)",
+      "label": "🧪 Tests: UI Tests (Emulator)",
+      "type": "shell",
+      "command": "${workspaceFolder}/run_tests.sh",
+      "args": ["--ui", "--open"],
+      "group": {
+        "kind": "test",
+        "isDefault": false
+      },
+      "detail": "Инструментальные Compose UI-тесты на запущенном эмуляторе с открытием HTML-отчета",
+      "problemMatcher": [],
+      "presentation": {
+        "echo": true,
+        "reveal": "always",
+        "focus": false,
+        "panel": "shared",
+        "showReuseMessage": true,
+        "clear": true
+      }
+    },
+    {
+      "label": "🧪 Tests: All Tests (Unit + UI)",
+      "type": "shell",
+      "command": "${workspaceFolder}/run_tests.sh",
+      "args": ["--all", "--open"],
+      "group": {
+        "kind": "test",
+        "isDefault": false
+      },
+      "detail": "Полный прогон всех юнит, release и UI тестов с открытием HTML-отчетов",
+      "problemMatcher": [],
+      "presentation": {
+        "echo": true,
+        "reveal": "always",
+        "focus": false,
+        "panel": "shared",
+        "showReuseMessage": true,
+        "clear": true
+      }
+    },
+    {
+      "label": "🧪 Tests: E2E D-Pad Navigation (TV Emulator)",
+      "type": "shell",
+      "command": "${workspaceFolder}/scripts/verify_tv_navigation_e2e.sh",
+      "detail": "E2E-проверка D-Pad навигации на Android TV эмуляторе",
+      "problemMatcher": [],
+      "presentation": {
+        "echo": true,
+        "reveal": "always",
+        "focus": false,
+        "panel": "shared",
+        "showReuseMessage": true,
+        "clear": true
+      }
+    },
+    {
+      "label": "📦 Build: Android APK (Debug)",
       "type": "shell",
       "command": "${workspaceFolder}/scripts/build_apk.sh",
       "args": ["debug"],
@@ -102,21 +266,6 @@
         "isDefault": false
       },
       "detail": "Локальная релизная сборка подписанных AAB и APK в dist/ без отправки в Google Play",
-      "problemMatcher": [],
-      "presentation": {
-        "echo": true,
-        "reveal": "always",
-        "focus": false,
-        "panel": "shared",
-        "showReuseMessage": true,
-        "clear": true
-      }
-    },
-    {
-      "label": "📺 Chromecast: Run Android TV Emulator",
-      "type": "shell",
-      "command": "${workspaceFolder}/scripts/run_tv_emulator.sh",
-      "detail": "Запускает Google TV / Android TV эмулятор (Chromecast_Google_TV), собирает debug APK и открывает JW Video",
       "problemMatcher": [],
       "presentation": {
         "echo": true,

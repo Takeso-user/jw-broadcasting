@@ -1,0 +1,8 @@
+JW Video is a clean, native Android TV / Google TV streaming application designed specifically for Chromecast with Google TV, bringing a fast, remote-friendly big-screen viewing experience.
+
+Key Features:
+- Pure Online Streaming: Stream publicly available videos directly over HTTPS with no local file downloads.
+- Complete Structured Catalog: Browse Featured spotlights, Latest Videos, and all categories and subcategories, with Watch Now, Play All, and Shuffle modes.
+- Native Media3 ExoPlayer: Play/Pause, -5s / +15s skip and timeline seeking, Next/Previous track with auto-advance, playback speed (0.75x-2x), mute control, and an in-player playlist queue.
+- Language, Quality & Subtitles: Switch streaming resolution (Auto, 720p, 480p, 360p, 240p) or switch the language of the catalog or active video seamlessly without losing your playback position, plus optional WebVTT subtitles.
+- Chromecast Remote First: Designed for 10-foot D-Pad navigation with high-contrast focus indicators, step-by-step Back handling, and hardware media keys.
