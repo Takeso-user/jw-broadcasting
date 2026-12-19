@@ -6,6 +6,32 @@
 window.JW_VIDEO_CHANGELOGS = {
   chromecast: [
     {
+      version: "1.1.0",
+      build: 4,
+      date: "2026-12-19",
+      ru: [
+        "Добавлена полная поддержка смартфонов и планшетов Android (портретный и альбомный режимы) в едином приложении с Android TV / Chromecast.",
+        "Адаптивный интерфейс каталога: нижняя панель навигации и 2 колонки на смартфонах, 3–4 колонки на планшетах и полная поддержка пульта на TV.",
+        "Сенсорный видеоплеер: перемотка касанием и перетаскиванием, кнопка поворота в полноэкранный режим, нижние панели настроек."
+      ],
+      en: [
+        "Added full Android smartphone and tablet support (portrait and landscape) alongside Android TV / Chromecast in a single app.",
+        "Adaptive catalog UI: bottom navigation bar and 2-column grids on phones, 3–4 columns on tablets, and full D-Pad experience preserved on TV.",
+        "Touch-friendly video player: tap and drag timeline scrubbing, fullscreen orientation toggle, adaptive aspect ratio, and mobile bottom sheets."
+      ]
+    },
+    {
+      version: "1.0.2",
+      build: 3,
+      date: "2026-12-18",
+      ru: [
+        "Добавлена поддержка deep link (jwvideo://open) для прямого запуска приложения на Chromecast через Android TV Remote, Home Assistant и автоматизации умного дома."
+      ],
+      en: [
+        "Added deep link support (jwvideo://open) to launch the app directly on Chromecast via Android TV Remote, Home Assistant, and smart home automations."
+      ]
+    },
+    {
       version: "1.0.1",
       build: 2,
       date: "2026-12-17",
