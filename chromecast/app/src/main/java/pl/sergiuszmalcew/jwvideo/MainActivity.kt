@@ -1,15 +1,19 @@
 package pl.sergiuszmalcew.jwvideo
 
+import android.graphics.Color
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.OnBackPressedCallback
+import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -18,6 +22,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
@@ -28,10 +33,13 @@ import pl.sergiuszmalcew.jwvideo.data.JwApiClient
 import pl.sergiuszmalcew.jwvideo.data.NetworkMonitor
 import pl.sergiuszmalcew.jwvideo.data.PreferencesStore
 import pl.sergiuszmalcew.jwvideo.ui.ActiveModal
+import pl.sergiuszmalcew.jwvideo.ui.AdaptiveLayoutLogic
 import pl.sergiuszmalcew.jwvideo.ui.ContainerCategoryContent
 import pl.sergiuszmalcew.jwvideo.ui.HomeCatalogContent
 import pl.sergiuszmalcew.jwvideo.ui.LeafCategoryContent
+import pl.sergiuszmalcew.jwvideo.ui.LocalAppLayout
 import pl.sergiuszmalcew.jwvideo.ui.MainViewModel
+import pl.sergiuszmalcew.jwvideo.ui.MobileBottomBar
 import pl.sergiuszmalcew.jwvideo.ui.NavEntry
 import pl.sergiuszmalcew.jwvideo.ui.PlayerScreen
 import pl.sergiuszmalcew.jwvideo.ui.ScreenContentState
@@ -42,17 +50,28 @@ import pl.sergiuszmalcew.jwvideo.ui.TvModalHost
 import pl.sergiuszmalcew.jwvideo.ui.TvOfflineBanner
 import pl.sergiuszmalcew.jwvideo.ui.TvTopBar
 import pl.sergiuszmalcew.jwvideo.ui.blockFocusWhen
+import pl.sergiuszmalcew.jwvideo.ui.isTelevisionDevice
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        enableEdgeToEdge(
+            statusBarStyle = SystemBarStyle.dark(Color.TRANSPARENT),
+            navigationBarStyle = SystemBarStyle.dark(Color.TRANSPARENT),
+        )
 
         val prefs = PreferencesStore(applicationContext)
         val api = JwApiClient()
         val imageLoader = ImageLoader()
         val networkMonitor = NetworkMonitor(applicationContext)
+        val isTv = isTelevisionDevice(applicationContext)
 
         setContent {
+            val widthDp = LocalConfiguration.current.screenWidthDp
+            val layoutSpec = remember(isTv, widthDp) {
+                AdaptiveLayoutLogic.specFor(isTelevision = isTv, widthDp = widthDp)
+            }
+
             val vm: MainViewModel = viewModel(
                 factory = object : ViewModelProvider.Factory {
                     @Suppress("UNCHECKED_CAST")
@@ -89,13 +108,15 @@ class MainActivity : ComponentActivity() {
                 onDispose { backCallback.remove() }
             }
 
-            JWVideoTvApp(
-                vm = vm,
-                api = api,
-                imageLoader = imageLoader,
-                state = uiState,
-                onExitApp = { finish() },
-            )
+            CompositionLocalProvider(LocalAppLayout provides layoutSpec) {
+                JWVideoTvApp(
+                    vm = vm,
+                    api = api,
+                    imageLoader = imageLoader,
+                    state = uiState,
+                    onExitApp = { finish() },
+                )
+            }
         }
     }
 }
@@ -108,6 +129,7 @@ private fun JWVideoTvApp(
     state: pl.sergiuszmalcew.jwvideo.ui.AppUiState,
     onExitApp: () -> Unit,
 ) {
+    val layout = LocalAppLayout.current
     val activeTab = when (val entry = state.currentEntry) {
         is NavEntry.Home -> "home"
         is NavEntry.Category -> if (entry.key == "LatestVideos") "latest" else "categories"
@@ -118,14 +140,16 @@ private fun JWVideoTvApp(
     val catalogInteractive = state.playerSession == null && state.activeModal == ActiveModal.NONE
     val firstContentFocus = remember { FocusRequester() }
 
-    // Restore focus to catalog content when closing player or modal overlay
+    // Restore focus to catalog content when closing player or modal overlay on TV
     val overlayWasOpen = remember { androidx.compose.runtime.mutableStateOf(false) }
-    LaunchedEffect(catalogInteractive) {
+    LaunchedEffect(catalogInteractive, layout.isTv) {
         if (!catalogInteractive) {
             overlayWasOpen.value = true
         } else if (overlayWasOpen.value) {
             overlayWasOpen.value = false
-            runCatching { firstContentFocus.requestFocus() }
+            if (layout.isTv) {
+                runCatching { firstContentFocus.requestFocus() }
+            }
         }
     }
 
@@ -183,13 +207,25 @@ private fun JWVideoTvApp(
                     )
                 }
             }
+
+            if (layout.useBottomNavBar) {
+                MobileBottomBar(
+                    activeTab = activeTab,
+                    onHome = { vm.navigateToHome(replace = true) },
+                    onLatest = { vm.navigateToCategory("LatestVideos", "Новые видео") },
+                    onCategories = { vm.navigateToCategoriesSection() },
+                )
+            }
         }
 
         if (!state.isOnline) {
             TvOfflineBanner(
                 modifier = Modifier
                     .align(Alignment.BottomEnd)
-                    .padding(end = 36.dp, bottom = 28.dp),
+                    .padding(
+                        end = if (layout.isCompact) 16.dp else 36.dp,
+                        bottom = if (layout.useBottomNavBar) 84.dp else 28.dp,
+                    ),
             )
         }
 

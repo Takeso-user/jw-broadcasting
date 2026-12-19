@@ -46,12 +46,14 @@ fun HomeCatalogContent(
     onOpenPlayer: (List<MediaItem>, Int, String) -> Unit,
     onOpenCategory: (String, String) -> Unit,
 ) {
+    val layout = LocalAppLayout.current
+    val cols = layout.gridColumns
     val listState = rememberLazyListState()
     val data = state.data
     val featured = data.featuredVideos.firstOrNull() ?: data.latestVideos.firstOrNull()
     val featuredTitle = data.featuredCategory?.name ?: "ИЗБРАННОЕ"
     val latestTitle = data.latestCategory?.name ?: "Новые видео"
-    val categoryRows = remember(data.categories) { data.categories.chunked(4) }
+    val categoryRows = remember(data.categories, cols) { data.categories.chunked(cols) }
 
     val tracker = remember { FocusAttachmentTracker() }
     val heroFocus = if (featured != null) firstContentFocus else remember { FocusRequester() }
@@ -67,17 +69,21 @@ fun HomeCatalogContent(
         remember { FocusRequester() }
     }
 
-    LaunchedEffect(Unit) {
-        withFrameNanos { }
-        runCatching { firstContentFocus.requestFocus() }
+    LaunchedEffect(layout.isTv) {
+        if (layout.isTv) {
+            withFrameNanos { }
+            runCatching { firstContentFocus.requestFocus() }
+        }
     }
 
     LaunchedEffect(scrollToCategoriesTick) {
         if (scrollToCategoriesTick > 0 && categoryRows.isNotEmpty()) {
             val targetIdx = (if (featured != null) 1 else 0) + (if (data.latestVideos.isNotEmpty()) 1 else 0)
             listState.animateScrollToItem(targetIdx)
-            withFrameNanos { }
-            runCatching { firstCategoryFocus.requestFocus() }
+            if (layout.isTv) {
+                withFrameNanos { }
+                runCatching { firstCategoryFocus.requestFocus() }
+            }
         }
     }
 
@@ -157,9 +163,12 @@ fun HomeCatalogContent(
                     categories = row,
                     imageLoader = imageLoader,
                     onOpenCategory = onOpenCategory,
+                    columns = cols,
+                    horizontalPaddingDp = layout.horizontalPaddingDp,
+                    itemSpacingDp = if (layout.isCompact) 12 else 16,
                     firstCardFocusRequester = if (rowIndex == 0) firstCategoryFocus else null,
                     upFocusRequester = upTarget,
-                    cardTagOffset = rowIndex * 4,
+                    cardTagOffset = rowIndex * cols,
                     cardTagPrefix = "cat",
                 )
             }
@@ -175,11 +184,13 @@ fun ContainerCategoryContent(
     onOpenPlayer: (List<MediaItem>, Int, String) -> Unit,
     onOpenCategory: (String, String) -> Unit,
 ) {
+    val layout = LocalAppLayout.current
+    val cols = layout.gridColumns
     val listState = rememberLazyListState()
     val scope = rememberCoroutineScope()
     val cat = state.category
     val catTitle = cat.name ?: cat.key
-    val nestedRows = remember(state.nestedContainers) { state.nestedContainers.chunked(4) }
+    val nestedRows = remember(state.nestedContainers, cols) { state.nestedContainers.chunked(cols) }
     val hasHeaderActions = state.combinedQueue.isNotEmpty()
     val hasFeaturedHero = state.featuredSubCategory != null && state.featuredVideos.isNotEmpty()
     val firstNonEmptyRailIdx = remember(state.rails) { state.rails.indexOfFirst { it.videos.isNotEmpty() } }
@@ -220,8 +231,8 @@ fun ContainerCategoryContent(
         }
     }
 
-    LaunchedEffect(cat.key, initialTarget) {
-        if (initialTarget != CatalogInitialTarget.NONE) {
+    LaunchedEffect(cat.key, initialTarget, layout.isTv) {
+        if (layout.isTv && initialTarget != CatalogInitialTarget.NONE) {
             withFrameNanos { }
             runCatching { firstContentFocus.requestFocus() }
         }
@@ -328,10 +339,13 @@ fun ContainerCategoryContent(
                     categories = row,
                     imageLoader = imageLoader,
                     onOpenCategory = onOpenCategory,
+                    columns = cols,
+                    horizontalPaddingDp = layout.horizontalPaddingDp,
+                    itemSpacingDp = if (layout.isCompact) 12 else 16,
                     firstCardFocusRequester = if (rowIndex == 0) firstNestedFocus else null,
                     upFocusRequester = upTarget,
                     downFocusRequester = downTarget,
-                    cardTagOffset = rowIndex * 4,
+                    cardTagOffset = rowIndex * cols,
                     cardTagPrefix = "nested_cat",
                 )
             }
@@ -386,12 +400,14 @@ fun LeafCategoryContent(
     onOpenPlayer: (List<MediaItem>, Int, String) -> Unit,
     onLoadMore: () -> Unit,
 ) {
+    val layout = LocalAppLayout.current
+    val cols = layout.gridColumns
     val listState = rememberLazyListState()
     val scope = rememberCoroutineScope()
     val cat = state.category
     val catTitle = cat.name ?: cat.key
-    val indexedRows = remember(state.videos) {
-        state.videos.mapIndexed { index, media -> index to media }.chunked(4)
+    val indexedRows = remember(state.videos, cols) {
+        state.videos.mapIndexed { index, media -> index to media }.chunked(cols)
     }
     val hasHeaderActions = state.videos.isNotEmpty()
     val initialTarget = remember(hasHeaderActions) {
@@ -409,8 +425,8 @@ fun LeafCategoryContent(
         if (initialTarget == CatalogInitialTarget.FIRST_LEAF_VIDEO) firstContentFocus else FocusRequester()
     }
 
-    LaunchedEffect(cat.key, initialTarget) {
-        if (initialTarget != CatalogInitialTarget.NONE) {
+    LaunchedEffect(cat.key, initialTarget, layout.isTv) {
+        if (layout.isTv && initialTarget != CatalogInitialTarget.NONE) {
             withFrameNanos { }
             runCatching { firstContentFocus.requestFocus() }
         }
@@ -460,10 +476,10 @@ fun LeafCategoryContent(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = TvDimens.SafeHorizontal),
-                    horizontalArrangement = Arrangement.spacedBy(16.dp),
+                        .padding(horizontal = layout.horizontalPaddingDp.dp),
+                    horizontalArrangement = Arrangement.spacedBy(if (layout.isCompact) 12.dp else 16.dp),
                 ) {
-                    for (slot in 0 until 4) {
+                    for (slot in 0 until cols) {
                         val pair = row.getOrNull(slot)
                         if (pair != null) {
                             TvVideoCard(
@@ -527,6 +543,7 @@ private fun CategoryHeaderBlock(
     onPlayAll: () -> Unit,
     onShuffle: () -> Unit,
 ) {
+    val layout = LocalAppLayout.current
     val crumbsText = (breadcrumb.map { it.title } + title).joinToString("  ›  ")
     val playAllFocus = primaryFocusRequester ?: remember { FocusRequester() }
     val shuffleFocus = remember { FocusRequester() }
@@ -534,96 +551,175 @@ private fun CategoryHeaderBlock(
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = TvDimens.SafeHorizontal),
+            .padding(horizontal = layout.horizontalPaddingDp.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         Text(
             text = crumbsText,
             color = TvColors.TextMuted,
-            fontSize = 13.sp,
+            fontSize = if (layout.isCompact) 12.sp else 13.sp,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
         )
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Column(
-                modifier = Modifier.weight(1f),
-                verticalArrangement = Arrangement.spacedBy(4.dp),
-            ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
-                ) {
-                    Text(
-                        text = title,
-                        color = TvColors.TextPrimary,
-                        fontSize = 28.sp,
-                        fontWeight = FontWeight.Bold,
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                    if (count != null) {
-                        Box(
-                            modifier = Modifier
-                                .clip(RoundedCornerShape(TvDimens.PillCorner))
-                                .background(Color(0x18FFFFFF))
-                                .padding(horizontal = 10.dp, vertical = 3.dp),
-                        ) {
-                            Text(
-                                text = count.toString(),
-                                color = TvColors.TextSecondary,
-                                fontSize = 13.sp,
-                                fontWeight = FontWeight.SemiBold,
-                            )
+        if (layout.isCompact) {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        Text(
+                            text = title,
+                            color = TvColors.TextPrimary,
+                            fontSize = 22.sp,
+                            fontWeight = FontWeight.Bold,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f, fill = false),
+                        )
+                        if (count != null) {
+                            Box(
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(TvDimens.PillCorner))
+                                    .background(Color(0x18FFFFFF))
+                                    .padding(horizontal = 9.dp, vertical = 2.dp),
+                            ) {
+                                Text(
+                                    text = count.toString(),
+                                    color = TvColors.TextSecondary,
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                )
+                            }
                         }
                     }
+                    if (!description.isNullOrBlank()) {
+                        Text(
+                            text = description,
+                            color = TvColors.TextSecondary,
+                            fontSize = 13.sp,
+                            maxLines = 3,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
                 }
-                if (!description.isNullOrBlank()) {
-                    Text(
-                        text = description,
-                        color = TvColors.TextSecondary,
-                        fontSize = 14.sp,
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis,
-                    )
+                if (hasActions) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        TvPillButton(
+                            text = "▶  Воспроизвести все",
+                            primary = true,
+                            compact = true,
+                            onClick = onPlayAll,
+                            focusRequester = playAllFocus,
+                            modifier = Modifier
+                                .testTag("cat_header_play_all")
+                                .linearFocusOrder(
+                                    left = null,
+                                    right = shuffleFocus,
+                                    down = downFocusRequester,
+                                )
+                                .onFocusChanged { if (it.isFocused) onHeaderFocused?.invoke() },
+                        )
+                        TvPillButton(
+                            text = "🔀  Случайно",
+                            primary = false,
+                            compact = true,
+                            onClick = onShuffle,
+                            focusRequester = shuffleFocus,
+                            modifier = Modifier
+                                .testTag("cat_header_shuffle")
+                                .linearFocusOrder(
+                                    left = playAllFocus,
+                                    right = null,
+                                    down = downFocusRequester,
+                                )
+                                .onFocusChanged { if (it.isFocused) onHeaderFocused?.invoke() },
+                        )
+                    }
                 }
             }
-            if (hasActions) {
-                Row(
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
-                    modifier = Modifier.padding(start = 16.dp),
+        } else {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Column(
+                    modifier = Modifier.weight(1f),
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
                 ) {
-                    TvPillButton(
-                        text = "▶  Воспроизвести все",
-                        primary = true,
-                        onClick = onPlayAll,
-                        focusRequester = playAllFocus,
-                        modifier = Modifier
-                            .testTag("cat_header_play_all")
-                            .linearFocusOrder(
-                                left = null,
-                                right = shuffleFocus,
-                                down = downFocusRequester,
-                            )
-                            .onFocusChanged { if (it.isFocused) onHeaderFocused?.invoke() },
-                    )
-                    TvPillButton(
-                        text = "🔀  В случайном порядке",
-                        primary = false,
-                        onClick = onShuffle,
-                        focusRequester = shuffleFocus,
-                        modifier = Modifier
-                            .testTag("cat_header_shuffle")
-                            .linearFocusOrder(
-                                left = playAllFocus,
-                                right = null,
-                                down = downFocusRequester,
-                            )
-                            .onFocusChanged { if (it.isFocused) onHeaderFocused?.invoke() },
-                    )
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        Text(
+                            text = title,
+                            color = TvColors.TextPrimary,
+                            fontSize = 28.sp,
+                            fontWeight = FontWeight.Bold,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                        if (count != null) {
+                            Box(
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(TvDimens.PillCorner))
+                                    .background(Color(0x18FFFFFF))
+                                    .padding(horizontal = 10.dp, vertical = 3.dp),
+                            ) {
+                                Text(
+                                    text = count.toString(),
+                                    color = TvColors.TextSecondary,
+                                    fontSize = 13.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                )
+                            }
+                        }
+                    }
+                    if (!description.isNullOrBlank()) {
+                        Text(
+                            text = description,
+                            color = TvColors.TextSecondary,
+                            fontSize = 14.sp,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                }
+                if (hasActions) {
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        modifier = Modifier.padding(start = 16.dp),
+                    ) {
+                        TvPillButton(
+                            text = "▶  Воспроизвести все",
+                            primary = true,
+                            onClick = onPlayAll,
+                            focusRequester = playAllFocus,
+                            modifier = Modifier
+                                .testTag("cat_header_play_all")
+                                .linearFocusOrder(
+                                    left = null,
+                                    right = shuffleFocus,
+                                    down = downFocusRequester,
+                                )
+                                .onFocusChanged { if (it.isFocused) onHeaderFocused?.invoke() },
+                        )
+                        TvPillButton(
+                            text = "🔀  В случайном порядке",
+                            primary = false,
+                            onClick = onShuffle,
+                            focusRequester = shuffleFocus,
+                            modifier = Modifier
+                                .testTag("cat_header_shuffle")
+                                .linearFocusOrder(
+                                    left = playAllFocus,
+                                    right = null,
+                                    down = downFocusRequester,
+                                )
+                                .onFocusChanged { if (it.isFocused) onHeaderFocused?.invoke() },
+                        )
+                    }
                 }
             }
         }
@@ -632,17 +728,18 @@ private fun CategoryHeaderBlock(
 
 @Composable
 private fun SectionHeaderRow(title: String, count: Int) {
+    val layout = LocalAppLayout.current
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = TvDimens.SafeHorizontal),
+            .padding(horizontal = layout.horizontalPaddingDp.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         Text(
             text = title,
             color = TvColors.TextPrimary,
-            fontSize = 20.sp,
+            fontSize = if (layout.isCompact) 18.sp else 20.sp,
             fontWeight = FontWeight.SemiBold,
         )
         Box(
@@ -666,6 +763,9 @@ private fun CategoryGridRow(
     categories: List<CategoryItem>,
     imageLoader: ImageLoader,
     onOpenCategory: (String, String) -> Unit,
+    columns: Int = 4,
+    horizontalPaddingDp: Int = 48,
+    itemSpacingDp: Int = 16,
     firstCardFocusRequester: FocusRequester? = null,
     upFocusRequester: FocusRequester? = null,
     downFocusRequester: FocusRequester? = null,
@@ -675,10 +775,10 @@ private fun CategoryGridRow(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = TvDimens.SafeHorizontal),
-        horizontalArrangement = Arrangement.spacedBy(16.dp),
+            .padding(horizontal = horizontalPaddingDp.dp),
+        horizontalArrangement = Arrangement.spacedBy(itemSpacingDp.dp),
     ) {
-        for (slot in 0 until 4) {
+        for (slot in 0 until columns) {
             val cat = categories.getOrNull(slot)
             if (cat != null) {
                 TvCategoryCard(
@@ -711,10 +811,11 @@ private fun CategoryGridRow(
 
 @Composable
 private fun EmptyCategoryMessage(text: String) {
+    val layout = LocalAppLayout.current
     Box(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = TvDimens.SafeHorizontal, vertical = 40.dp),
+            .padding(horizontal = layout.horizontalPaddingDp.dp, vertical = 40.dp),
         contentAlignment = Alignment.Center,
     ) {
         Text(text = text, color = TvColors.TextSecondary, fontSize = 16.sp)

@@ -10,16 +10,23 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.displayCutoutPadding
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -176,6 +183,120 @@ fun TvTopBar(
     onQualityClick: () -> Unit,
     onLanguageClick: () -> Unit,
 ) {
+    val layout = LocalAppLayout.current
+    if (!layout.isTv) {
+        val compact = layout.isCompact
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .background(Color(0xF508090C))
+                .statusBarsPadding()
+                .displayCutoutPadding()
+                .heightIn(min = 56.dp)
+                .padding(horizontal = layout.horizontalPaddingDp.dp, vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween,
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(if (compact) 8.dp else 12.dp),
+                modifier = Modifier.weight(1f),
+            ) {
+                if (canGoBack) {
+                    TvPillButton(
+                        text = "←",
+                        onClick = onBack,
+                        compact = true,
+                    )
+                }
+
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(if (compact) 28.dp else 32.dp)
+                            .clip(CircleShape)
+                            .background(Color(0x17FFFFFF))
+                            .border(1.dp, TvColors.BorderStrong, CircleShape),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Canvas(modifier = Modifier.size(if (compact) 12.dp else 13.dp)) {
+                            val path = Path().apply {
+                                moveTo(size.width * 0.25f, size.height * 0.15f)
+                                lineTo(size.width * 0.88f, size.height * 0.50f)
+                                lineTo(size.width * 0.25f, size.height * 0.85f)
+                                close()
+                            }
+                            drawPath(path = path, color = TvColors.TextPrimary)
+                        }
+                    }
+                    Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
+                        Text(
+                            text = "JW Video",
+                            color = TvColors.TextPrimary,
+                            fontSize = if (compact) 15.sp else 17.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            maxLines = 1,
+                        )
+                        Text(
+                            text = "v${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})",
+                            color = TvColors.TextMuted,
+                            fontSize = 10.sp,
+                            fontWeight = FontWeight.Medium,
+                            maxLines = 1,
+                            modifier = Modifier.testTag("app_version_label"),
+                        )
+                    }
+                }
+
+                if (!layout.useBottomNavBar) {
+                    Spacer(modifier = Modifier.width(4.dp))
+                    TvNavTab(
+                        label = "Главная",
+                        active = activeTab == "home",
+                        compact = true,
+                        onClick = onHome,
+                    )
+                    TvNavTab(
+                        label = "Новые",
+                        active = activeTab == "latest",
+                        compact = true,
+                        onClick = onLatest,
+                    )
+                    TvNavTab(
+                        label = "Категории",
+                        active = activeTab == "categories",
+                        compact = true,
+                        onClick = onCategories,
+                    )
+                }
+            }
+
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(if (compact) 6.dp else 8.dp),
+                modifier = Modifier.padding(start = 8.dp),
+            ) {
+                TvChipButton(
+                    prefix = "HD",
+                    label = qualityLabel,
+                    compact = true,
+                    onClick = onQualityClick,
+                )
+                TvChipButton(
+                    prefix = "🌐",
+                    label = languageLabel,
+                    compact = true,
+                    maxLabelWidth = if (compact) 72.dp else 120.dp,
+                    onClick = onLanguageClick,
+                )
+            }
+        }
+        return
+    }
+
     val (reqMap, neighbors) = remember(canGoBack) {
         buildLinearFocusMap(
             listOf(
@@ -310,11 +431,105 @@ fun TvTopBar(
 }
 
 @Composable
+fun MobileBottomBar(
+    activeTab: String,
+    onHome: () -> Unit,
+    onLatest: () -> Unit,
+    onCategories: () -> Unit,
+) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(Color(0xF508090C)),
+    ) {
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(1.dp)
+                .background(TvColors.Border),
+        )
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .navigationBarsPadding()
+                .padding(horizontal = 12.dp, vertical = 6.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            MobileBottomNavItem(
+                icon = "⌂",
+                label = "Главная",
+                active = activeTab == "home",
+                onClick = onHome,
+                modifier = Modifier.weight(1f),
+            )
+            MobileBottomNavItem(
+                icon = "★",
+                label = "Новые",
+                active = activeTab == "latest",
+                onClick = onLatest,
+                modifier = Modifier.weight(1f),
+            )
+            MobileBottomNavItem(
+                icon = "▤",
+                label = "Категории",
+                active = activeTab == "categories",
+                onClick = onCategories,
+                modifier = Modifier.weight(1f),
+            )
+        }
+    }
+}
+
+@Composable
+private fun MobileBottomNavItem(
+    icon: String,
+    label: String,
+    active: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val shape = RoundedCornerShape(14.dp)
+    val bg = if (active) Color(0x1EFFFFFF) else Color.Transparent
+    val fg = if (active) TvColors.TextPrimary else TvColors.TextMuted
+
+    Column(
+        modifier = modifier
+            .clip(shape)
+            .background(bg)
+            .clickable(
+                interactionSource = remember { MutableInteractionSource() },
+                indication = null,
+                onClick = onClick,
+            )
+            .padding(vertical = 8.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(2.dp),
+    ) {
+        Text(
+            text = icon,
+            color = fg,
+            fontSize = 15.sp,
+            fontWeight = FontWeight.SemiBold,
+        )
+        Text(
+            text = label,
+            color = fg,
+            fontSize = 11.sp,
+            fontWeight = if (active) FontWeight.SemiBold else FontWeight.Medium,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+    }
+}
+
+@Composable
 private fun TvNavTab(
     label: String,
     active: Boolean,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
+    compact: Boolean = false,
     focusRequester: FocusRequester? = null,
 ) {
     var isFocused by remember { mutableStateOf(false) }
@@ -340,12 +555,15 @@ private fun TvNavTab(
                 indication = null,
                 onClick = onClick,
             )
-            .padding(horizontal = 16.dp, vertical = 9.dp),
+            .padding(
+                horizontal = if (compact) 11.dp else 16.dp,
+                vertical = if (compact) 6.dp else 9.dp,
+            ),
     ) {
         Text(
             text = label,
             color = textColor,
-            fontSize = 15.sp,
+            fontSize = if (compact) 13.sp else 15.sp,
             fontWeight = if (active || isFocused) FontWeight.SemiBold else FontWeight.Medium,
             maxLines = 1,
         )
@@ -358,6 +576,8 @@ private fun TvChipButton(
     label: String,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
+    compact: Boolean = false,
+    maxLabelWidth: Dp = Dp.Unspecified,
     focusRequester: FocusRequester? = null,
 ) {
     var isFocused by remember { mutableStateOf(false) }
@@ -381,26 +601,32 @@ private fun TvChipButton(
                 indication = null,
                 onClick = onClick,
             )
-            .padding(horizontal = 14.dp, vertical = 8.dp),
+            .padding(
+                horizontal = if (compact) 10.dp else 14.dp,
+                vertical = if (compact) 6.dp else 8.dp,
+            ),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        horizontalArrangement = Arrangement.spacedBy(if (compact) 5.dp else 8.dp),
     ) {
         Text(
             text = prefix,
             color = if (isFocused) TvColors.AccentInk else TvColors.TextSecondary,
-            fontSize = 12.sp,
+            fontSize = if (compact) 11.sp else 12.sp,
             fontWeight = FontWeight.Bold,
         )
         Text(
             text = label,
             color = textColor,
-            fontSize = 14.sp,
+            fontSize = if (compact) 12.sp else 14.sp,
             fontWeight = FontWeight.Medium,
             maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = if (maxLabelWidth != Dp.Unspecified) Modifier.widthIn(max = maxLabelWidth) else Modifier,
         )
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun TvHeroBanner(
     eyebrow: String,
@@ -417,19 +643,21 @@ fun TvHeroBanner(
     primaryTestTag: String? = null,
     secondaryTestTag: String? = null,
 ) {
+    val layout = LocalAppLayout.current
     val imgUrl = getBestImage(media.images, preferHero = true)
     val dur = media.durationFormattedHHMM?.takeIf { it.isNotBlank() } ?: formatDuration(media.duration)
     val langCount = media.availableLanguages?.size ?: 0
-    val bannerHeight: Dp = if (compact) 250.dp else 330.dp
+    val bannerHeight: Dp = if (compact) layout.heroCompactBannerHeightDp.dp else layout.heroBannerHeightDp.dp
+    val isCompactLayout = layout.isCompact
 
     Box(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = TvDimens.SafeHorizontal)
+            .padding(horizontal = layout.horizontalPaddingDp.dp)
             .height(bannerHeight)
-            .clip(RoundedCornerShape(18.dp))
+            .clip(RoundedCornerShape(if (isCompactLayout) 16.dp else 18.dp))
             .background(TvColors.BgElevated)
-            .border(1.dp, TvColors.Border, RoundedCornerShape(18.dp)),
+            .border(1.dp, TvColors.Border, RoundedCornerShape(if (isCompactLayout) 16.dp else 18.dp)),
     ) {
         NetworkImage(
             url = imgUrl,
@@ -442,34 +670,49 @@ fun TvHeroBanner(
             modifier = Modifier
                 .fillMaxSize()
                 .background(
-                    Brush.horizontalGradient(
-                        colors = listOf(
-                            Color(0xEE08090C),
-                            Color(0xB308090C),
-                            Color(0x3308090C),
-                        ),
-                    ),
+                    if (isCompactLayout) {
+                        Brush.verticalGradient(
+                            colors = listOf(
+                                Color(0x3308090C),
+                                Color(0xB308090C),
+                                Color(0xF508090C),
+                            ),
+                        )
+                    } else {
+                        Brush.horizontalGradient(
+                            colors = listOf(
+                                Color(0xEE08090C),
+                                Color(0xB308090C),
+                                Color(0x3308090C),
+                            ),
+                        )
+                    },
                 ),
         )
 
         Column(
             modifier = Modifier
                 .align(Alignment.BottomStart)
-                .padding(28.dp)
-                .fillMaxWidth(0.70f),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
+                .padding(if (isCompactLayout) 16.dp else 28.dp)
+                .fillMaxWidth(layout.heroContentWidthFraction),
+            verticalArrangement = Arrangement.spacedBy(if (isCompactLayout) 8.dp else 10.dp),
         ) {
             Text(
                 text = eyebrow.uppercase(),
                 color = TvColors.TextSecondary,
-                fontSize = 12.sp,
+                fontSize = if (isCompactLayout) 11.sp else 12.sp,
                 fontWeight = FontWeight.SemiBold,
                 letterSpacing = 1.2.sp,
             )
             Text(
                 text = media.title.orEmpty(),
                 color = TvColors.TextPrimary,
-                fontSize = if (compact) 26.sp else 32.sp,
+                fontSize = when {
+                    isCompactLayout && compact -> 20.sp
+                    isCompactLayout -> 22.sp
+                    compact -> 26.sp
+                    else -> 32.sp
+                },
                 fontWeight = FontWeight.Bold,
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
@@ -482,15 +725,19 @@ fun TvHeroBanner(
                 if (dur.isNotBlank()) HeroMetaChip(dur)
                 if (langCount > 0) HeroMetaChip("$langCount яз.")
             }
-            Spacer(modifier = Modifier.height(4.dp))
+            Spacer(modifier = Modifier.height(if (isCompactLayout) 2.dp else 4.dp))
             val hasSecondary = !secondaryLabel.isNullOrBlank() && onSecondary != null
             val primaryBtnFocus = primaryFocusRequester ?: remember { FocusRequester() }
             val secondaryBtnFocus = remember { FocusRequester() }
-            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(if (isCompactLayout) 8.dp else 12.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
                 TvPillButton(
                     text = primaryLabel,
                     onClick = onPrimary,
                     primary = true,
+                    compact = isCompactLayout,
                     focusRequester = primaryBtnFocus,
                     modifier = Modifier
                         .then(if (primaryTestTag != null) Modifier.testTag(primaryTestTag) else Modifier)
@@ -506,6 +753,7 @@ fun TvHeroBanner(
                         text = secondaryLabel,
                         onClick = onSecondary,
                         primary = false,
+                        compact = isCompactLayout,
                         focusRequester = secondaryBtnFocus,
                         modifier = Modifier
                             .then(if (secondaryTestTag != null) Modifier.testTag(secondaryTestTag) else Modifier)
@@ -555,6 +803,7 @@ fun TvVideoRailSection(
     downFocusRequester: FocusRequester? = null,
     railTestTagPrefix: String? = null,
 ) {
+    val layout = LocalAppLayout.current
     val railListState = rememberLazyListState()
     val totalRailItems = videos.size + if (onSeeAll != null) 1 else 0
     var lastFocusedIndex by remember(totalRailItems) { mutableIntStateOf(0) }
@@ -605,77 +854,149 @@ fun TvVideoRailSection(
 
     Column(
         modifier = Modifier.fillMaxWidth(),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
+        verticalArrangement = Arrangement.spacedBy(if (layout.isCompact) 10.dp else 12.dp),
     ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = TvDimens.SafeHorizontal),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
+        if (layout.isCompact) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = layout.horizontalPaddingDp.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                Text(
-                    text = title,
-                    color = TvColors.TextPrimary,
-                    fontSize = 20.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                Box(
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(TvDimens.PillCorner))
-                        .background(Color(0x16FFFFFF))
-                        .padding(horizontal = 9.dp, vertical = 2.dp),
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    modifier = Modifier.fillMaxWidth(),
                 ) {
                     Text(
-                        text = totalCount.toString(),
-                        color = TvColors.TextSecondary,
-                        fontSize = 12.sp,
+                        text = title,
+                        color = TvColors.TextPrimary,
+                        fontSize = 18.sp,
                         fontWeight = FontWeight.SemiBold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f, fill = false),
                     )
+                    Box(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(TvDimens.PillCorner))
+                            .background(Color(0x16FFFFFF))
+                            .padding(horizontal = 8.dp, vertical = 2.dp),
+                    ) {
+                        Text(
+                            text = totalCount.toString(),
+                            color = TvColors.TextSecondary,
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.SemiBold,
+                        )
+                    }
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    if (onPlayAll != null) {
+                        TvPillButton(
+                            text = "▶ Все",
+                            onClick = onPlayAll,
+                            compact = true,
+                            focusRequester = hdrReqs["playAll"],
+                            modifier = headerActionMod("playAll"),
+                        )
+                    }
+                    if (onShuffle != null) {
+                        TvPillButton(
+                            text = "🔀",
+                            onClick = onShuffle,
+                            compact = true,
+                            focusRequester = hdrReqs["shuffle"],
+                            modifier = headerActionMod("shuffle"),
+                        )
+                    }
+                    if (onSeeAll != null) {
+                        TvPillButton(
+                            text = "Все →",
+                            onClick = onSeeAll,
+                            compact = true,
+                            focusRequester = hdrReqs["seeAll"],
+                            modifier = headerActionMod("seeAll"),
+                        )
+                    }
                 }
             }
+        } else {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = layout.horizontalPaddingDp.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    modifier = Modifier.weight(1f, fill = false),
+                ) {
+                    Text(
+                        text = title,
+                        color = TvColors.TextPrimary,
+                        fontSize = 20.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f, fill = false),
+                    )
+                    Box(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(TvDimens.PillCorner))
+                            .background(Color(0x16FFFFFF))
+                            .padding(horizontal = 9.dp, vertical = 2.dp),
+                    ) {
+                        Text(
+                            text = totalCount.toString(),
+                            color = TvColors.TextSecondary,
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.SemiBold,
+                        )
+                    }
+                }
 
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                if (onPlayAll != null) {
-                    TvPillButton(
-                        text = "▶ Все",
-                        onClick = onPlayAll,
-                        compact = true,
-                        focusRequester = hdrReqs["playAll"],
-                        modifier = headerActionMod("playAll"),
-                    )
-                }
-                if (onShuffle != null) {
-                    TvPillButton(
-                        text = "🔀 Случайно",
-                        onClick = onShuffle,
-                        compact = true,
-                        focusRequester = hdrReqs["shuffle"],
-                        modifier = headerActionMod("shuffle"),
-                    )
-                }
-                if (onSeeAll != null) {
-                    TvPillButton(
-                        text = "Смотреть все →",
-                        onClick = onSeeAll,
-                        compact = true,
-                        focusRequester = hdrReqs["seeAll"],
-                        modifier = headerActionMod("seeAll"),
-                    )
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    modifier = Modifier.padding(start = 12.dp),
+                ) {
+                    if (onPlayAll != null) {
+                        TvPillButton(
+                            text = "▶ Все",
+                            onClick = onPlayAll,
+                            compact = true,
+                            focusRequester = hdrReqs["playAll"],
+                            modifier = headerActionMod("playAll"),
+                        )
+                    }
+                    if (onShuffle != null) {
+                        TvPillButton(
+                            text = "🔀 Случайно",
+                            onClick = onShuffle,
+                            compact = true,
+                            focusRequester = hdrReqs["shuffle"],
+                            modifier = headerActionMod("shuffle"),
+                        )
+                    }
+                    if (onSeeAll != null) {
+                        TvPillButton(
+                            text = "Смотреть все →",
+                            onClick = onSeeAll,
+                            compact = true,
+                            focusRequester = hdrReqs["seeAll"],
+                            modifier = headerActionMod("seeAll"),
+                        )
+                    }
                 }
             }
         }
 
         LazyRow(
             state = railListState,
-            contentPadding = PaddingValues(horizontal = TvDimens.SafeHorizontal),
-            horizontalArrangement = Arrangement.spacedBy(16.dp),
+            contentPadding = PaddingValues(horizontal = layout.horizontalPaddingDp.dp),
+            horizontalArrangement = Arrangement.spacedBy(if (layout.isCompact) 12.dp else 16.dp),
         ) {
             itemsIndexed(
                 items = videos,
@@ -687,7 +1008,7 @@ fun TvVideoRailSection(
                     onClick = { onPlayVideo(index) },
                     focusRequester = if (index == entryIndex) railEntryFocus else null,
                     modifier = Modifier
-                        .width(236.dp)
+                        .width(layout.videoRailCardWidthDp.dp)
                         .then(if (railTestTagPrefix != null) Modifier.testTag("${railTestTagPrefix}_card_$index") else Modifier)
                         .onFocusChanged { if (it.isFocused) lastFocusedIndex = index }
                         .focusProperties {
@@ -714,9 +1035,10 @@ fun TvVideoRailSection(
                     TvSeeAllCard(
                         count = totalCount,
                         onClick = onSeeAll,
+                        cardHeight = layout.seeAllCardHeightDp.dp,
                         focusRequester = if (seeAllIndex == entryIndex) railEntryFocus else null,
                         modifier = Modifier
-                            .width(200.dp)
+                            .width(layout.seeAllCardWidthDp.dp)
                             .then(if (railTestTagPrefix != null) Modifier.testTag("${railTestTagPrefix}_see_all_card") else Modifier)
                             .onFocusChanged { if (it.isFocused) lastFocusedIndex = seeAllIndex }
                             .focusProperties {
@@ -823,6 +1145,7 @@ private fun TvSeeAllCard(
     count: Int,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
+    cardHeight: Dp = 192.dp,
     focusRequester: FocusRequester? = null,
 ) {
     var isFocused by remember { mutableStateOf(false) }
@@ -830,7 +1153,7 @@ private fun TvSeeAllCard(
 
     Box(
         modifier = modifier
-            .height(192.dp)
+            .height(cardHeight)
             .then(if (focusRequester != null) Modifier.focusRequester(focusRequester) else Modifier)
             .onFocusChanged { isFocused = it.isFocused }
             .clip(shape)

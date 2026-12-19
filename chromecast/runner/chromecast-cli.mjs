@@ -106,12 +106,14 @@ export function parseAndroidManifest(manifestPath = path.join(ROOT_DIR, "app", "
     (m) => ({ name: m[1], required: m[2] === "true" })
   );
   const hasLeanbackCategory = /android\.intent\.category\.LEANBACK_LAUNCHER/.test(xml);
+  const hasLauncherCategory = /android\.intent\.category\.LAUNCHER/.test(xml);
   const bannerMatch = xml.match(/android:banner="([^"]+)"/);
 
   return {
     permissions,
     features,
     hasLeanbackCategory,
+    hasLauncherCategory,
     banner: bannerMatch?.[1] || null,
   };
 }
@@ -207,9 +209,14 @@ export function validateStoreBundle(rootDir = ROOT_DIR) {
   const manifest = parseAndroidManifest(path.join(rootDir, "app", "src", "main", "AndroidManifest.xml"));
   const leanback = manifest.features.find((f) => f.name === "android.software.leanback");
   const touchscreen = manifest.features.find((f) => f.name === "android.hardware.touchscreen");
-  add(Boolean(leanback && leanback.required), "AndroidManifest leanback required=true", String(leanback?.required));
+  add(
+    Boolean(leanback && leanback.required === false),
+    "AndroidManifest leanback required=false (Phone + Android TV)",
+    String(leanback?.required)
+  );
   add(Boolean(touchscreen && !touchscreen.required), "AndroidManifest touchscreen required=false", String(touchscreen?.required));
   add(manifest.hasLeanbackCategory, "AndroidManifest LEANBACK_LAUNCHER intent-filter");
+  add(manifest.hasLauncherCategory, "AndroidManifest LAUNCHER intent-filter");
   add(manifest.banner === "@drawable/tv_banner", "AndroidManifest tv_banner declared", manifest.banner || "missing");
   add(
     manifest.permissions.includes("android.permission.INTERNET") &&

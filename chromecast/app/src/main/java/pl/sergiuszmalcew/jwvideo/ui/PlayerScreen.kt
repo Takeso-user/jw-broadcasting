@@ -1,6 +1,7 @@
 package pl.sergiuszmalcew.jwvideo.ui
 
 import android.app.Activity
+import android.content.pm.ActivityInfo
 import android.view.SurfaceView
 import android.view.WindowManager
 import androidx.compose.foundation.background
@@ -8,6 +9,9 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.focusable
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -16,15 +20,21 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.displayCutoutPadding
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.CircularProgressIndicator
@@ -56,6 +66,7 @@ import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -63,6 +74,9 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.WindowInsetsControllerCompat
 import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem as ExoMediaItem
@@ -100,7 +114,9 @@ fun PlayerScreen(
     onClose: () -> Unit,
 ) {
     val context = LocalContext.current
+    val layout = LocalAppLayout.current
     val scope = rememberCoroutineScope()
+    var isLandscapeForced by remember { mutableStateOf(false) }
 
     var playlist by remember(session) { mutableStateOf(session.playlist) }
     var currentIndex by remember(session) { mutableIntStateOf(session.startIndex) }
@@ -344,6 +360,38 @@ fun PlayerScreen(
         }
     }
 
+    // Immersive fullscreen & orientation cleanup on phones/tablets
+    DisposableEffect(context, layout.isTv) {
+        val activity = context as? Activity
+        val window = activity?.window
+        val controller = if (!layout.isTv && window != null) {
+            WindowCompat.getInsetsController(window, window.decorView).apply {
+                systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+                hide(WindowInsetsCompat.Type.systemBars())
+            }
+        } else {
+            null
+        }
+        onDispose {
+            if (!layout.isTv) {
+                controller?.show(WindowInsetsCompat.Type.systemBars())
+                activity?.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
+            }
+        }
+    }
+
+    fun toggleLandscape() {
+        val activity = context as? Activity ?: return
+        val next = !isLandscapeForced
+        isLandscapeForced = next
+        activity.requestedOrientation = if (next) {
+            ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
+        } else {
+            ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
+        }
+        bumpHud()
+    }
+
     // ExoPlayer listener + proper lifecycle cleanup
     DisposableEffect(exoPlayer) {
         val listener = object : Player.Listener {
@@ -402,8 +450,9 @@ fun PlayerScreen(
         }
     }
 
-    // Keep focus deterministic across error, side drawer, visible HUD, and hidden HUD states
-    LaunchedEffect(hudVisible, activeDrawer, errorMessage) {
+    // Keep focus deterministic across error, side drawer, visible HUD, and hidden HUD states on TV
+    LaunchedEffect(hudVisible, activeDrawer, errorMessage, layout.isTv) {
+        if (!layout.isTv) return@LaunchedEffect
         withFrameNanos { }
         when (TvFocusLogic.resolvePlayerFocusTarget(errorMessage != null, activeDrawer != null, hudVisible)) {
             PlayerFocusTarget.ERROR_RETRY -> runCatching { retryFocus.requestFocus() }
@@ -556,20 +605,46 @@ fun PlayerScreen(
                 }
                 .focusable(),
         )
-        // Video SurfaceView centered with exact video aspect ratio
-        Box(
-            modifier = Modifier.fillMaxSize(),
+        // Video SurfaceView centered with exact video aspect ratio (never crops on portrait phones)
+        BoxWithConstraints(
+            modifier = Modifier
+                .fillMaxSize()
+                .clickable(
+                    interactionSource = remember { MutableInteractionSource() },
+                    indication = null,
+                    onClick = {
+                        if (activeDrawer != null) {
+                            activeDrawer = null
+                        } else if (hudVisible) {
+                            hudVisible = false
+                        } else {
+                            bumpHud()
+                        }
+                    },
+                ),
             contentAlignment = Alignment.Center,
         ) {
+            val clampedAspect = videoAspectRatio.coerceIn(0.5f, 2.5f)
+            val fitWidth = AdaptiveLayoutLogic.shouldFitVideoWidth(
+                containerWidth = maxWidth.value,
+                containerHeight = maxHeight.value,
+                videoAspectRatio = clampedAspect,
+            )
             AndroidView(
                 factory = { ctx ->
                     SurfaceView(ctx).also { sv ->
                         exoPlayer.setVideoSurfaceView(sv)
                     }
                 },
-                modifier = Modifier
-                    .fillMaxHeight()
-                    .aspectRatio(videoAspectRatio.coerceIn(0.5f, 2.5f)),
+                modifier = if (fitWidth) {
+                    Modifier
+                        .fillMaxWidth()
+                        .aspectRatio(clampedAspect)
+                } else {
+                    Modifier
+                        .fillMaxHeight()
+                        .aspectRatio(clampedAspect)
+                },
             )
         }
 
@@ -578,16 +653,24 @@ fun PlayerScreen(
             Box(
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
-                    .padding(bottom = if (hudVisible) 185.dp else 44.dp, start = 64.dp, end = 64.dp)
+                    .padding(
+                        bottom = if (layout.isCompact) {
+                            if (hudVisible) 130.dp else 28.dp
+                        } else {
+                            if (hudVisible) 185.dp else 44.dp
+                        },
+                        start = if (layout.isCompact) 16.dp else 64.dp,
+                        end = if (layout.isCompact) 16.dp else 64.dp,
+                    )
                     .clip(RoundedCornerShape(10.dp))
                     .background(Color(0xC8000000))
-                    .padding(horizontal = 18.dp, vertical = 9.dp),
+                    .padding(horizontal = if (layout.isCompact) 12.dp else 18.dp, vertical = if (layout.isCompact) 6.dp else 9.dp),
             ) {
                 Text(
                     text = activeSubtitle,
                     color = Color.White,
-                    fontSize = 20.sp,
-                    lineHeight = 26.sp,
+                    fontSize = if (layout.isCompact) 15.sp else 20.sp,
+                    lineHeight = if (layout.isCompact) 20.sp else 26.sp,
                     fontWeight = FontWeight.Medium,
                     textAlign = TextAlign.Center,
                 )
@@ -700,6 +783,17 @@ fun PlayerScreen(
                 )
             }
 
+            val progressFraction = if (durationMs > 0L) (positionMs.toFloat() / durationMs.toFloat()).coerceIn(0f, 1f) else 0f
+
+            fun seekToFraction(fraction: Float) {
+                val total = exoPlayer.duration.takeIf { it > 0 } ?: durationMs
+                if (total <= 0L) return
+                val targetMs = AdaptiveLayoutLogic.scrubFractionToPositionMs(fraction, total)
+                exoPlayer.seekTo(targetMs)
+                positionMs = targetMs
+                bumpHud()
+            }
+
             Box(
                 modifier = Modifier
                     .fillMaxSize()
@@ -709,9 +803,22 @@ fun PlayerScreen(
                             colors = listOf(Color(0xD908090C), Color.Transparent, Color(0xE608090C)),
                         ),
                     )
-                    .padding(horizontal = TvDimens.SafeHorizontal, vertical = TvDimens.SafeVertical),
+                    .then(
+                        if (layout.isTv) {
+                            Modifier.padding(horizontal = TvDimens.SafeHorizontal, vertical = TvDimens.SafeVertical)
+                        } else {
+                            Modifier
+                                .systemBarsPadding()
+                                .displayCutoutPadding()
+                                .padding(
+                                    horizontal = layout.horizontalPaddingDp.dp,
+                                    vertical = layout.verticalSafePaddingDp.dp,
+                                )
+                        },
+                    ),
             ) {
-                // HUD Top Row
+                if (layout.isTv) {
+                // HUD Top Row (TV)
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -760,7 +867,7 @@ fun PlayerScreen(
                     }
                 }
 
-                // HUD Bottom Controls
+                // HUD Bottom Controls (TV)
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -768,7 +875,6 @@ fun PlayerScreen(
                     verticalArrangement = Arrangement.spacedBy(14.dp),
                 ) {
                     // Timeline row
-                    val progressFraction = if (durationMs > 0L) (positionMs.toFloat() / durationMs.toFloat()).coerceIn(0f, 1f) else 0f
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         verticalAlignment = Alignment.CenterVertically,
@@ -797,11 +903,13 @@ fun PlayerScreen(
                                     color = if (timelineFocused) TvColors.FocusRing else Color.Transparent,
                                     shape = RoundedCornerShape(999.dp),
                                 )
-                                .clickable(
-                                    interactionSource = remember { MutableInteractionSource() },
-                                    indication = null,
-                                    onClick = { togglePlayPause() },
-                                )
+                                .pointerInput(durationMs) {
+                                    detectTapGestures { offset ->
+                                        if (size.width > 0) {
+                                            seekToFraction(offset.x / size.width.toFloat())
+                                        }
+                                    }
+                                }
                                 .padding(horizontal = 4.dp),
                             contentAlignment = Alignment.CenterStart,
                         ) {
@@ -833,7 +941,7 @@ fun PlayerScreen(
                         )
                     }
 
-                    // Controls bar
+                    // Controls bar (TV)
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween,
@@ -953,27 +1061,295 @@ fun PlayerScreen(
                         }
                     }
                 }
+                } else {
+                    // Mobile / Tablet Touch HUD
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .align(Alignment.TopCenter),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                            modifier = Modifier.weight(1f),
+                        ) {
+                            TvPillButton(
+                                text = "←",
+                                onClick = onClose,
+                                compact = true,
+                            )
+                            Column(
+                                modifier = Modifier.weight(1f),
+                                verticalArrangement = Arrangement.spacedBy(1.dp),
+                            ) {
+                                if (metaText.isNotBlank()) {
+                                    Text(
+                                        text = metaText,
+                                        color = TvColors.TextSecondary,
+                                        fontSize = 11.sp,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                    )
+                                }
+                                Text(
+                                    text = currentMedia?.title.orEmpty(),
+                                    color = TvColors.TextPrimary,
+                                    fontSize = 15.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                            }
+                        }
+
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            modifier = Modifier.padding(start = 8.dp),
+                        ) {
+                            HudBadge(qualityBadge, accent = true)
+                            TvPillButton(
+                                text = if (isLandscapeForced) "▯" else "⛶",
+                                onClick = { toggleLandscape() },
+                                compact = true,
+                            )
+                        }
+                    }
+
+                    // Center transport controls (touch-friendly)
+                    Row(
+                        modifier = Modifier.align(Alignment.Center),
+                        horizontalArrangement = Arrangement.spacedBy(if (layout.isCompact) 10.dp else 18.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        PlayerCtrlBtn(
+                            icon = "⏮",
+                            label = null,
+                            enabled = prevEnabled,
+                            onClick = { playPrevious() },
+                        )
+                        PlayerCtrlBtn(
+                            icon = "↺",
+                            label = "-5с",
+                            onClick = { seekBySeconds(-5) },
+                        )
+                        PlayerCtrlBtn(
+                            icon = if (isPlaying) "⏸" else "▶",
+                            label = null,
+                            primary = true,
+                            onClick = { togglePlayPause() },
+                        )
+                        PlayerCtrlBtn(
+                            icon = "↻",
+                            label = "+15с",
+                            onClick = { seekBySeconds(15) },
+                        )
+                        PlayerCtrlBtn(
+                            icon = "⏭",
+                            label = null,
+                            enabled = nextEnabled,
+                            onClick = { playNext() },
+                        )
+                    }
+
+                    // Bottom timeline + scrollable utility controls
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .align(Alignment.BottomCenter),
+                        verticalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        ) {
+                            Text(
+                                text = formatDuration(positionMs / 1000.0),
+                                color = TvColors.TextPrimary,
+                                fontSize = 12.sp,
+                            )
+                            BoxWithConstraints(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .height(30.dp)
+                                    .pointerInput(durationMs) {
+                                        detectTapGestures { offset ->
+                                            if (size.width > 0) {
+                                                seekToFraction(offset.x / size.width.toFloat())
+                                            }
+                                        }
+                                    }
+                                    .pointerInput(durationMs) {
+                                        detectHorizontalDragGestures { change, _ ->
+                                            change.consume()
+                                            if (size.width > 0) {
+                                                seekToFraction(change.position.x / size.width.toFloat())
+                                            }
+                                        }
+                                    },
+                                contentAlignment = Alignment.CenterStart,
+                            ) {
+                                val trackWidth = maxWidth
+                                Box(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .height(5.dp)
+                                        .clip(RoundedCornerShape(999.dp))
+                                        .background(Color(0x33FFFFFF)),
+                                ) {
+                                    Box(
+                                        modifier = Modifier
+                                            .fillMaxWidth(bufferedPct)
+                                            .fillMaxHeight()
+                                            .background(Color(0x55FFFFFF)),
+                                    )
+                                    Box(
+                                        modifier = Modifier
+                                            .fillMaxWidth(progressFraction)
+                                            .fillMaxHeight()
+                                            .background(TvColors.Accent),
+                                    )
+                                }
+                                Box(
+                                    modifier = Modifier
+                                        .offset(x = (trackWidth * progressFraction - 7.dp).coerceAtLeast(0.dp))
+                                        .size(14.dp)
+                                        .clip(CircleShape)
+                                        .background(TvColors.Accent),
+                                )
+                            }
+                            Text(
+                                text = formatDuration(durationMs / 1000.0),
+                                color = TvColors.TextSecondary,
+                                fontSize = 12.sp,
+                            )
+                        }
+
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .horizontalScroll(rememberScrollState()),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            PlayerCtrlBtn(
+                                icon = if (isMuted) "🔇" else "🔊",
+                                label = if (isMuted) "Без зв." else "Звук",
+                                onClick = { toggleMute() },
+                            )
+                            PlayerCtrlBtn(
+                                icon = "CC",
+                                label = if (!hasSubtitles) "Нет" else if (subtitlesEnabled) "Вкл" else "Выкл",
+                                enabled = ccEnabled,
+                                active = hasSubtitles && subtitlesEnabled,
+                                onClick = {
+                                    val next = !subtitlesEnabled
+                                    onSubtitlesChanged(next)
+                                    syncSubtitlesOnly(next)
+                                    showToast(if (next) "Субтитры включены" else "Субтитры выключены")
+                                    bumpHud()
+                                },
+                            )
+                            PlayerCtrlBtn(
+                                icon = "${playbackRate.formatRate()}×",
+                                label = "Скорость",
+                                onClick = {
+                                    activeDrawer = PlayerDrawer.SPEED
+                                    bumpHud()
+                                },
+                            )
+                            PlayerCtrlBtn(
+                                icon = "HD",
+                                label = if (preferredQuality == "auto") "Авто · $qualityBadge" else qualityBadge,
+                                onClick = {
+                                    activeDrawer = PlayerDrawer.QUALITY
+                                    bumpHud()
+                                },
+                            )
+                            PlayerCtrlBtn(
+                                icon = "🌐",
+                                label = langName,
+                                onClick = {
+                                    activeDrawer = PlayerDrawer.LANGUAGE
+                                    bumpHud()
+                                },
+                            )
+                            PlayerCtrlBtn(
+                                icon = "☰",
+                                label = if (playlist.size > 1) "Список (${playlist.size})" else "Список",
+                                enabled = playlistEnabled,
+                                onClick = {
+                                    activeDrawer = PlayerDrawer.PLAYLIST
+                                    bumpHud()
+                                },
+                            )
+                        }
+                    }
+                }
             }
         }
 
-        // Side drawer (Quality / Speed / Language / Playlist)
+        // Side drawer / Mobile bottom sheet (Quality / Speed / Language / Playlist)
         if (activeDrawer != null) {
             Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .background(Color(0x88000000)),
+                    .background(Color(0x88000000))
+                    .clickable(
+                        interactionSource = remember { MutableInteractionSource() },
+                        indication = null,
+                        onClick = { activeDrawer = null },
+                    ),
             ) {
-                val drawerShape = RoundedCornerShape(topStart = 20.dp, bottomStart = 20.dp)
-                Column(
-                    modifier = Modifier
+                val drawerShape = if (layout.isCompact) {
+                    RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp)
+                } else {
+                    RoundedCornerShape(topStart = 20.dp, bottomStart = 20.dp)
+                }
+                val drawerModifier = if (layout.isCompact) {
+                    Modifier
+                        .align(Alignment.BottomCenter)
+                        .fillMaxWidth()
+                        .fillMaxHeight(0.62f)
+                        .clip(drawerShape)
+                        .background(TvColors.BgElevated)
+                        .border(1.dp, TvColors.BorderStrong, drawerShape)
+                        .clickable(
+                            interactionSource = remember { MutableInteractionSource() },
+                            indication = null,
+                            onClick = {},
+                        )
+                        .navigationBarsPadding()
+                        .padding(18.dp)
+                        .focusGroup()
+                } else {
+                    val widthMod = if (layout.isTv) {
+                        Modifier.width(420.dp)
+                    } else {
+                        Modifier
+                            .fillMaxWidth(0.58f)
+                            .widthIn(max = 420.dp)
+                    }
+                    Modifier
                         .align(Alignment.CenterEnd)
-                        .width(420.dp)
+                        .then(widthMod)
                         .fillMaxHeight()
                         .clip(drawerShape)
                         .background(TvColors.BgElevated)
                         .border(1.dp, TvColors.BorderStrong, drawerShape)
+                        .clickable(
+                            interactionSource = remember { MutableInteractionSource() },
+                            indication = null,
+                            onClick = {},
+                        )
                         .padding(24.dp)
-                        .focusGroup(),
+                        .focusGroup()
+                }
+                Column(
+                    modifier = drawerModifier,
                     verticalArrangement = Arrangement.spacedBy(14.dp),
                 ) {
                     val drawerTitle = when (activeDrawer!!) {

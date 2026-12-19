@@ -14,8 +14,10 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.systemBarsPadding
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
@@ -62,11 +64,20 @@ fun TvModalHost(
     onDismiss: () -> Unit,
 ) {
     if (activeModal == ActiveModal.NONE) return
+    val layout = LocalAppLayout.current
 
     Box(
         modifier = Modifier
             .fillMaxSize()
             .background(Color(0xC8050609))
+            .clickable(
+                interactionSource = remember { MutableInteractionSource() },
+                indication = null,
+                onClick = onDismiss,
+            )
+            .systemBarsPadding()
+            .imePadding()
+            .padding(horizontal = if (layout.isCompact) 14.dp else 24.dp, vertical = 20.dp)
             .onPreviewKeyEvent { evt ->
                 if (evt.type == KeyEventType.KeyDown &&
                     (evt.key == Key.Back || evt.key == Key.Escape)
@@ -82,14 +93,20 @@ fun TvModalHost(
         val boxShape = RoundedCornerShape(20.dp)
         Column(
             modifier = Modifier
-                .width(580.dp)
-                .heightIn(max = 560.dp)
+                .fillMaxWidth()
+                .widthIn(max = 580.dp)
+                .heightIn(max = if (layout.isCompact) 640.dp else 560.dp)
                 .clip(boxShape)
                 .background(TvColors.BgElevated)
                 .border(1.dp, TvColors.BorderStrong, boxShape)
-                .padding(24.dp)
+                .clickable(
+                    interactionSource = remember { MutableInteractionSource() },
+                    indication = null,
+                    onClick = {},
+                )
+                .padding(if (layout.isCompact) 18.dp else 24.dp)
                 .focusGroup(),
-            verticalArrangement = Arrangement.spacedBy(16.dp),
+            verticalArrangement = Arrangement.spacedBy(if (layout.isCompact) 12.dp else 16.dp),
         ) {
             when (activeModal) {
                 ActiveModal.QUALITY -> QualityModalContent(
@@ -131,20 +148,26 @@ private fun ModalHeader(title: String, onClose: () -> Unit) {
 }
 
 @Composable
-private fun QualityModalContent(
+private fun androidx.compose.foundation.layout.ColumnScope.QualityModalContent(
     currentQuality: String,
     onSelect: (String) -> Unit,
     onDismiss: () -> Unit,
 ) {
+    val layout = LocalAppLayout.current
     val selectedFocus = remember { FocusRequester() }
     val selectedIdx = DEFAULT_QUALITY_OPTIONS.indexOfFirst { it.value == currentQuality }.coerceAtLeast(0)
-    LaunchedEffect(Unit) {
-        runCatching { selectedFocus.requestFocus() }
+    LaunchedEffect(layout.isTv) {
+        if (layout.isTv) {
+            runCatching { selectedFocus.requestFocus() }
+        }
     }
 
     ModalHeader(title = "Качество стриминга по умолчанию", onClose = onDismiss)
 
-    LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+    LazyColumn(
+        modifier = Modifier.weight(1f, fill = false),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
         itemsIndexed(DEFAULT_QUALITY_OPTIONS, key = { _, opt -> opt.value }) { idx, opt ->
             val isSelected = opt.value == currentQuality
             ModalSelectableRow(
@@ -159,12 +182,13 @@ private fun QualityModalContent(
 }
 
 @Composable
-private fun LanguageModalContent(
+private fun androidx.compose.foundation.layout.ColumnScope.LanguageModalContent(
     currentLangCode: String,
     languages: List<LanguageItem>,
     onSelect: (String) -> Unit,
     onDismiss: () -> Unit,
 ) {
+    val layout = LocalAppLayout.current
     var query by remember { mutableStateOf("") }
     var searchFocused by remember { mutableStateOf(false) }
     val selectedFocus = remember { FocusRequester() }
@@ -184,8 +208,8 @@ private fun LanguageModalContent(
         list.take(120)
     }
 
-    LaunchedEffect(languages.isNotEmpty()) {
-        if (languages.isNotEmpty()) {
+    LaunchedEffect(languages.isNotEmpty(), layout.isTv) {
+        if (layout.isTv && languages.isNotEmpty()) {
             runCatching { selectedFocus.requestFocus() }
         }
     }
@@ -240,7 +264,9 @@ private fun LanguageModalContent(
         )
     } else {
         LazyColumn(
-            modifier = Modifier.heightIn(max = 360.dp),
+            modifier = Modifier
+                .weight(1f, fill = false)
+                .heightIn(max = if (layout.isCompact) 420.dp else 360.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             items(filtered, key = { it.code }) { lang ->
@@ -263,10 +289,13 @@ private fun ExitModalContent(
     onCancel: () -> Unit,
     onConfirm: () -> Unit,
 ) {
+    val layout = LocalAppLayout.current
     val cancelFocus = remember { FocusRequester() }
     val exitFocus = remember { FocusRequester() }
-    LaunchedEffect(Unit) {
-        runCatching { cancelFocus.requestFocus() }
+    LaunchedEffect(layout.isTv) {
+        if (layout.isTv) {
+            runCatching { cancelFocus.requestFocus() }
+        }
     }
 
     ModalHeader(title = "Выйти из JW Video?", onClose = onCancel)

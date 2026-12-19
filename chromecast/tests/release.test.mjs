@@ -48,14 +48,15 @@ describe("Google Play Console (Android TV / Chromecast) release & packaging", ()
     }
   });
 
-  it("AndroidManifest.xml declares leanback, touchscreen=false, tv_banner, and minimal permissions", () => {
+  it("AndroidManifest.xml declares leanback=false, touchscreen=false, both launchers, tv_banner, and minimal permissions", () => {
     const manifest = parseAndroidManifest();
     const leanback = manifest.features.find((f) => f.name === "android.software.leanback");
     const touchscreen = manifest.features.find((f) => f.name === "android.hardware.touchscreen");
 
-    assert.equal(leanback?.required, true);
+    assert.equal(leanback?.required, false);
     assert.equal(touchscreen?.required, false);
     assert.equal(manifest.hasLeanbackCategory, true);
+    assert.equal(manifest.hasLauncherCategory, true);
     assert.equal(manifest.banner, "@drawable/tv_banner");
     assert.deepEqual(manifest.permissions, [
       "android.permission.INTERNET",
