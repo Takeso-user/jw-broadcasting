@@ -1,346 +1,400 @@
 <!doctype html>
-<html lang="en">
+<html lang="ru">
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="theme-color" content="#08090c" />
-    <title>JW Video — Streaming Player for Chromecast &amp; Smart TV</title>
+    <title>JW Video — Стриминг видео для Android, Chromecast и Smart TV</title>
+    <meta
+      name="description"
+      content="Минималистичный стриминг-плеер JW Video для смартфонов, планшетов Android, Chromecast with Google TV и Samsung Smart TV. Без рекламы, без логина, без трекеров."
+    />
+    <meta property="og:title" content="JW Video — Android, Chromecast &amp; Smart TV" />
+    <meta
+      property="og:description"
+      content="Watch publicly available videos on Android phones, tablets, Chromecast with Google TV, and Samsung Smart TV. Free, ad-free, private."
+    />
+    <meta property="og:image" content="assets/feature-graphic.png" />
     <link rel="icon" href="icon.svg" type="image/svg+xml" />
-    <style>
-      :root {
-        --bg: #08090c;
-        --card: #12141a;
-        --border: rgba(255, 255, 255, 0.1);
-        --text: #f3f5fa;
-        --muted: #98a0ae;
-        --accent: #e6ebf5;
-      }
-      * { box-sizing: border-box; }
-      body {
-        margin: 0;
-        background: radial-gradient(circle at top center, #141822 0%, var(--bg) 55%);
-        color: var(--text);
-        font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
-        line-height: 1.6;
-      }
-      .wrap {
-        max-width: 920px;
-        margin: 0 auto;
-        padding: 48px 24px 64px;
-      }
-      header {
-        display: flex;
-        align-items: center;
-        justify-content: space-between;
-        gap: 16px;
-        flex-wrap: wrap;
-        margin-bottom: 48px;
-      }
-      .brand {
-        display: flex;
-        align-items: center;
-        gap: 14px;
-        text-decoration: none;
-        color: var(--text);
-      }
-      .brand img {
-        width: 44px;
-        height: 44px;
-        border-radius: 12px;
-      }
-      .brand strong {
-        font-size: 20px;
-        letter-spacing: -0.01em;
-      }
-      nav a {
-        color: var(--muted);
-        text-decoration: none;
-        font-size: 14px;
-        margin-left: 20px;
-      }
-      nav a:hover { color: var(--text); }
-      .hero {
-        background: var(--card);
-        border: 1px solid var(--border);
-        border-radius: 20px;
-        padding: 40px 36px;
-        margin-bottom: 28px;
-      }
-      .badge {
-        display: inline-block;
-        padding: 4px 12px;
-        border-radius: 999px;
-        background: rgba(255, 255, 255, 0.08);
-        color: var(--accent);
-        font-size: 12px;
-        font-weight: 600;
-        letter-spacing: 0.04em;
-        text-transform: uppercase;
-        margin-bottom: 14px;
-      }
-      h1 {
-        margin: 0 0 12px;
-        font-size: clamp(28px, 4vw, 40px);
-        line-height: 1.15;
-      }
-      .lead {
-        margin: 0 0 24px;
-        color: var(--muted);
-        font-size: 17px;
-      }
-      .actions {
-        display: flex;
-        flex-wrap: wrap;
-        gap: 12px;
-      }
-      .btn {
-        display: inline-block;
-        padding: 11px 20px;
-        border-radius: 999px;
-        font-size: 14px;
-        font-weight: 600;
-        text-decoration: none;
-      }
-      .btn-primary {
-        background: var(--accent);
-        color: #08090c;
-      }
-      .btn-secondary {
-        border: 1px solid var(--border);
-        color: var(--text);
-        background: rgba(255, 255, 255, 0.04);
-      }
-      .grid {
-        display: grid;
-        grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
-        gap: 16px;
-        margin-bottom: 36px;
-      }
-      .card {
-        background: var(--card);
-        border: 1px solid var(--border);
-        border-radius: 16px;
-        padding: 22px;
-      }
-      .card h2 {
-        margin: 0 0 8px;
-        font-size: 16px;
-      }
-      .card p {
-        margin: 0;
-        color: var(--muted);
-        font-size: 14px;
-      }
-      .changelog-section {
-        margin-bottom: 36px;
-      }
-      .changelog-header {
-        display: flex;
-        align-items: center;
-        justify-content: space-between;
-        gap: 12px;
-        flex-wrap: wrap;
-        margin-bottom: 16px;
-      }
-      .changelog-header h2 {
-        margin: 0;
-        font-size: 22px;
-      }
-      .lang-switch {
-        display: inline-flex;
-        gap: 6px;
-        background: var(--card);
-        border: 1px solid var(--border);
-        border-radius: 999px;
-        padding: 4px;
-      }
-      .lang-btn {
-        border: 0;
-        background: transparent;
-        color: var(--muted);
-        font-size: 12px;
-        font-weight: 600;
-        padding: 6px 12px;
-        border-radius: 999px;
-        cursor: pointer;
-      }
-      .lang-btn.active {
-        background: var(--accent);
-        color: #08090c;
-      }
-      .changelog-list {
-        display: flex;
-        flex-direction: column;
-        gap: 14px;
-      }
-      .changelog-card {
-        background: var(--card);
-        border: 1px solid var(--border);
-        border-radius: 16px;
-        padding: 20px 22px;
-      }
-      .changelog-meta {
-        display: flex;
-        align-items: center;
-        justify-content: space-between;
-        gap: 12px;
-        flex-wrap: wrap;
-        margin-bottom: 10px;
-      }
-      .changelog-ver {
-        font-size: 16px;
-        font-weight: 600;
-      }
-      .changelog-build {
-        display: inline-block;
-        margin-left: 8px;
-        padding: 2px 8px;
-        border-radius: 999px;
-        background: rgba(255, 255, 255, 0.08);
-        color: var(--accent);
-        font-size: 12px;
-        font-weight: 600;
-      }
-      .changelog-date {
-        color: var(--muted);
-        font-size: 13px;
-      }
-      .changelog-items {
-        margin: 0;
-        padding-left: 18px;
-        color: var(--muted);
-        font-size: 14px;
-      }
-      .changelog-items li {
-        margin-bottom: 4px;
-      }
-      footer {
-        border-top: 1px solid var(--border);
-        padding-top: 24px;
-        display: flex;
-        justify-content: space-between;
-        flex-wrap: wrap;
-        gap: 12px;
-        color: var(--muted);
-        font-size: 13px;
-      }
-      footer a { color: var(--accent); text-decoration: none; }
-    </style>
+    <link rel="apple-touch-icon" href="assets/icon.png" />
+    <link rel="stylesheet" href="styles.css" />
   </head>
   <body>
-    <div class="wrap">
-      <header>
-        <a class="brand" href="./">
-          <img src="icon.svg" alt="JW Video icon" />
-          <strong>JW Video</strong>
-        </a>
-        <nav>
-          <a href="./">Overview</a>
-          <a href="#changelog">Changelog</a>
-          <a href="privacy-policy.html">Privacy Policy</a>
-          <a href="https://github.com/Takeso-user/jw-broadcasting">GitHub</a>
-        </nav>
-      </header>
-
-      <section class="hero">
-        <span class="badge">Chromecast with Google TV &amp; Samsung Smart TV</span>
-        <h1>Minimalist Big-Screen Streaming</h1>
-        <p class="lead">
-          JW Video is a clean, remote-first streaming player for browsing and watching publicly available videos on
-          Chromecast with Google TV, Android TV, and Samsung Smart TV — with zero ads, zero login, and zero tracking.
-        </p>
-        <div class="actions">
-          <a class="btn btn-primary" href="privacy-policy.html">Privacy Policy</a>
-          <a class="btn btn-secondary" href="https://github.com/Takeso-user/jw-broadcasting">Source Code</a>
-        </div>
-      </section>
-
-      <section class="grid">
-        <div class="card">
-          <h2>Pure Online Streaming</h2>
-          <p>Direct HTTPS playback with Media3 ExoPlayer and adaptive quality (Auto, 720p, 480p, 360p, 240p) — no file downloads.</p>
-        </div>
-        <div class="card">
-          <h2>1000+ Languages &amp; WebVTT</h2>
-          <p>Switch the entire catalog language or the active video's language mid-playback while keeping your timestamp, plus soft WebVTT subtitles.</p>
-        </div>
-        <div class="card">
-          <h2>Remote-First 10-Foot UI</h2>
-          <p>Built for D-Pad navigation, high-contrast focus states, step-by-step Back key handling, playback speed (0.75×–2×), and media transport keys.</p>
-        </div>
-        <div class="card">
-          <h2>Private by Design</h2>
-          <p>No user accounts, no advertising IDs, no analytics SDKs. Only language, quality, and subtitle preferences are stored locally on your TV.</p>
-        </div>
-      </section>
-
-      <section class="changelog-section" id="changelog">
-        <div class="changelog-header">
-          <div>
-            <span class="badge">Chromecast / Android TV</span>
-            <h2 id="changelog-heading">Release History</h2>
-          </div>
-          <div class="lang-switch" role="tablist" aria-label="Changelog language">
-            <button type="button" class="lang-btn active" data-lang="ru">RU</button>
-            <button type="button" class="lang-btn" data-lang="en">EN</button>
-          </div>
-        </div>
-        <div class="changelog-list" id="changelog-list"></div>
-      </section>
-
-      <footer>
-        <span>Developer: Serhii Maltsev · Package: <code>pl.sergiuszmalcew.jwvideo</code></span>
-        <span>
-          Contact: <a href="mailto:kensai.takeso@gmail.com">kensai.takeso@gmail.com</a> ·
-          <a href="privacy-policy.html">Privacy Policy</a>
-        </span>
-      </footer>
+    <div class="ambient-bg" aria-hidden="true">
+      <div class="ambient-orb orb-1"></div>
+      <div class="ambient-orb orb-2"></div>
+      <div class="ambient-orb orb-3"></div>
     </div>
+
+    <header class="site-header">
+      <div class="container nav-inner">
+        <a class="brand" href="./">
+          <img class="brand-icon" src="assets/icon.png" alt="JW Video icon" />
+          <span class="brand-title">JW Video</span>
+        </a>
+
+        <ul class="nav-links">
+          <li><a href="#testing" data-i18n="navTesting">Тестирование</a></li>
+          <li><a href="#features" data-i18n="navFeatures">Возможности</a></li>
+          <li><a href="#screenshots" data-i18n="navScreenshots">Скриншоты</a></li>
+          <li><a href="#changelog" data-i18n="navChangelog">Изменения</a></li>
+          <li><a href="privacy-policy.html" data-i18n="navPrivacy">Приватность</a></li>
+        </ul>
+
+        <div class="lang-switcher" role="group" aria-label="Language switcher">
+          <button type="button" class="lang-btn active" data-lang="ru">RU</button>
+          <button type="button" class="lang-btn" data-lang="en">EN</button>
+          <button type="button" class="lang-btn" data-lang="pl">PL</button>
+          <button type="button" class="lang-btn" data-lang="uk">UK</button>
+        </div>
+      </div>
+    </header>
+
+    <main>
+      <!-- Hero -->
+      <section class="hero">
+        <div class="container hero-grid">
+          <div>
+            <div class="hero-badge">
+              <span class="badge-dot"></span>
+              <span data-i18n="heroBadge">Alpha 1.1.0 (build 4) • Android, Chromecast и Samsung TV • Без рекламы</span>
+            </div>
+
+            <h1 class="hero-title" data-i18n="heroTitle">
+              Минималистичный стриминг для телефона и большого экрана
+            </h1>
+
+            <p class="hero-subtitle" data-i18n="heroSubtitle">
+              Смотрите свободнодоступную видеотеку на смартфонах, планшетах Android, Chromecast with Google TV и Samsung Smart TV — без регистрации, без рекламы и без трекеров.
+            </p>
+
+            <div class="cta-group">
+              <a
+                class="store-btn store-btn-primary"
+                href="https://play.google.com/apps/testing/pl.sergiuszmalcew.jwvideo"
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                <svg class="store-icon" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                  <path d="M3.609 1.814L13.792 12 3.61 22.186a.996.996 0 0 1-.61-.92V2.734a1 1 0 0 1 .609-.92zm10.89 10.893l2.302 2.302-10.937 6.333 8.635-8.635zm3.199-3.198l2.807 1.626a1 1 0 0 1 0 1.73l-2.808 1.626L15.206 12l2.492-2.491zM5.864 2.658L16.8 8.99l-2.302 2.302-8.634-8.634z"/>
+                </svg>
+                <span class="store-text">
+                  <span class="store-sub" data-i18n="ctaOptInSub">ЗАКРЫТОЕ ТЕСТИРОВАНИЕ</span>
+                  <span class="store-main" data-i18n="ctaOptInMain">Вступить в Google Play Alpha</span>
+                </span>
+              </a>
+
+              <a
+                class="store-btn store-btn-secondary"
+                href="https://play.google.com/store/apps/details?id=pl.sergiuszmalcew.jwvideo"
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                <svg class="store-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M12 3v12" />
+                  <path d="m7 10 5 5 5-5" />
+                  <path d="M5 21h14" />
+                </svg>
+                <span class="store-text">
+                  <span class="store-sub" data-i18n="ctaInstallSub">УСТАНОВИТЬ ИЗ</span>
+                  <span class="store-main" data-i18n="ctaInstallMain">Google Play</span>
+                </span>
+              </a>
+            </div>
+
+            <div class="hero-pills">
+              <span class="hero-pill" data-i18n="pillFree">✨ 100% бесплатно</span>
+              <span class="hero-pill" data-i18n="pillLangs">🌐 1000+ языков и субтитры</span>
+              <span class="hero-pill" data-i18n="pillTouch">📱 Смартфон + TV интерфейс</span>
+              <span class="hero-pill" data-i18n="pillPrivacy">🛡 Без рекламы и трекеров</span>
+            </div>
+          </div>
+
+          <div class="device-stage" aria-label="JW Video device preview">
+            <div class="tv-frame">
+              <div class="tv-screen">
+                <img src="assets/tv/01-home.jpg" alt="JW Video on Chromecast / Android TV" />
+              </div>
+              <div class="tv-stand"></div>
+            </div>
+            <div class="phone-frame">
+              <div class="phone-screen">
+                <img src="assets/phone/01-home.png" alt="JW Video on Android Smartphone" />
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Key Metrics -->
+      <section class="stats-section">
+        <div class="container">
+          <div class="stats-grid">
+            <div class="stat-card">
+              <div class="stat-value" data-i18n="statLangsVal">1000+</div>
+              <div class="stat-label" data-i18n="statLangsLbl">Языков каталога и видео</div>
+            </div>
+            <div class="stat-card">
+              <div class="stat-value">720p HD</div>
+              <div class="stat-label" data-i18n="statResLbl">Адаптивное качество</div>
+            </div>
+            <div class="stat-card">
+              <div class="stat-value">0</div>
+              <div class="stat-label" data-i18n="statAdsLbl">Рекламы и трекеров</div>
+            </div>
+            <div class="stat-card">
+              <div class="stat-value" data-i18n="statPriceVal">Free</div>
+              <div class="stat-label" data-i18n="statPriceLbl">Без подписок и логина</div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Test Builds / Stores -->
+      <section class="section" id="testing">
+        <div class="container">
+          <div class="section-header">
+            <span class="section-badge" data-i18n="testingBadge">ТЕСТОВЫЕ СБОРКИ</span>
+            <h2 class="section-title" data-i18n="testingTitle">Присоединяйтесь к тестированию</h2>
+            <p class="section-subtitle" data-i18n="testingSubtitle">
+              Используйте ссылки ниже для установки актуальной тестовой сборки. Для закрытого теста Google Play нужен Google-аккаунт из списка тестировщиков.
+            </p>
+          </div>
+
+          <div class="stores-grid">
+            <!-- Google Play Card -->
+            <article class="store-card">
+              <div class="store-card-top">
+                <div>
+                  <h3 class="store-card-title" data-i18n="gpCardTitle">Google Play — Android &amp; Chromecast</h3>
+                  <div class="store-card-meta" data-i18n="gpCardMeta">Смартфоны, планшеты, Android TV • v1.1.0 (build 4)</div>
+                </div>
+                <span class="status-pill status-live" data-i18n="gpStatus">Alpha активно</span>
+              </div>
+
+              <p class="store-card-desc" data-i18n="gpCardDesc">
+                Единое нативное приложение: сенсорный интерфейс с нижней панелью на телефоне и 10-foot D-Pad навигация на Chromecast / Android TV.
+              </p>
+
+              <ol class="steps-list">
+                <li data-i18n="gpStep1">Откройте ссылку приглашения Google Play и нажмите «Стать тестировщиком».</li>
+                <li data-i18n="gpStep2">Перейдите на страницу приложения в Google Play и нажмите «Установить» (на телефоне или удалённо на Chromecast).</li>
+                <li data-i18n="gpStep3">Если вы ещё не в списке тестеров, отправьте свой Gmail разработчику.</li>
+              </ol>
+
+              <div class="card-actions">
+                <a
+                  class="btn btn-primary"
+                  href="https://play.google.com/apps/testing/pl.sergiuszmalcew.jwvideo"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  data-i18n="gpBtnOptIn"
+                >Принять приглашение (Alpha)</a>
+                <a
+                  class="btn btn-ghost"
+                  href="https://play.google.com/store/apps/details?id=pl.sergiuszmalcew.jwvideo"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  data-i18n="gpBtnStore"
+                >Открыть в Google Play</a>
+              </div>
+
+              <p class="helper-note" data-i18n-html="gpRequestNote">
+                Нет доступа к тесту? <a href="mailto:kensai.takeso@gmail.com?subject=JW%20Video%20Alpha%20Test">Запросить приглашение по email</a>
+              </p>
+            </article>
+
+            <!-- Samsung Smart TV Card -->
+            <article class="store-card">
+              <div class="store-card-top">
+                <div>
+                  <h3 class="store-card-title" data-i18n="tzCardTitle">Samsung Smart TV (Tizen)</h3>
+                  <div class="store-card-meta" data-i18n="tzCardMeta">Модели Tizen 5.5+ • v1.0.0</div>
+                </div>
+                <span class="status-pill status-review" data-i18n="tzStatus">На проверке · v1.0.0</span>
+              </div>
+
+              <p class="store-card-desc" data-i18n="tzCardDesc">
+                Нативная сборка для телевизоров Samsung с мгновенной навигацией пультом, поддержкой WebVTT-субтитров и переключением языка на лету.
+              </p>
+
+              <ol class="steps-list">
+                <li data-i18n="tzStep1">Первая версия отправлена на модерацию в Samsung Apps TV Seller Office.</li>
+                <li data-i18n="tzStep2">После публикации ссылка на Samsung Store появится на этой странице.</li>
+                <li data-i18n="tzStep3">Исходный код, документация и скрипты локальной установки на ТВ доступны в репозитории GitHub.</li>
+              </ol>
+
+              <div class="card-actions">
+                <a
+                  class="btn btn-ghost"
+                  href="https://github.com/Takeso-user/jw-broadcasting"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  data-i18n="tzBtnRepo"
+                >Исходный код на GitHub</a>
+              </div>
+
+              <p class="helper-note" data-i18n-html="tzNote">
+                Вопросы и отзывы о тестировании: <a href="mailto:kensai.takeso@gmail.com?subject=JW%20Video%20Feedback">kensai.takeso@gmail.com</a>
+              </p>
+            </article>
+          </div>
+        </div>
+      </section>
+
+      <!-- Features -->
+      <section class="section" id="features">
+        <div class="container">
+          <div class="section-header">
+            <span class="section-badge" data-i18n="featuresBadge">ВОЗМОЖНОСТИ</span>
+            <h2 class="section-title" data-i18n="featuresTitle">Создано для комфортного просмотра</h2>
+            <p class="section-subtitle" data-i18n="featuresSubtitle">
+              Ничего лишнего — только быстрый доступ к каталогу, плавное воспроизведение и уважение к вашей приватности.
+            </p>
+          </div>
+
+          <div class="features-grid">
+            <div class="feature-card">
+              <div class="feature-icon">▶</div>
+              <h3 data-i18n="f1Title">Только онлайн-стриминг</h3>
+              <p data-i18n="f1Desc">Прямое HTTPS-воспроизведение на Media3 ExoPlayer с выбором качества (Авто, 720p, 480p, 360p, 240p) — без скачивания файлов в память.</p>
+            </div>
+            <div class="feature-card">
+              <div class="feature-icon">🌐</div>
+              <h3 data-i18n="f2Title">1000+ языков и WebVTT</h3>
+              <p data-i18n="f2Desc">Переключайте язык всей видеотеки или конкретного видео прямо во время воспроизведения с сохранением позиции и субтитрами WebVTT.</p>
+            </div>
+            <div class="feature-card">
+              <div class="feature-icon">📱</div>
+              <h3 data-i18n="f3Title">Адаптивный интерфейс</h3>
+              <p data-i18n="f3Desc">Нижняя панель навигации и сетка в 2 колонки на смартфонах, 3–4 колонки на планшетах и удобный 10-foot UI с пультом на TV.</p>
+            </div>
+            <div class="feature-card">
+              <div class="feature-icon">🎛</div>
+              <h3 data-i18n="f4Title">Удобный плеер</h3>
+              <p data-i18n="f4Desc">Перемотка касанием и перетаскиванием по таймлайну, кнопка поворота в полный экран, скорость 0.75×–2× и очередь видео.</p>
+            </div>
+            <div class="feature-card">
+              <div class="feature-icon">📺</div>
+              <h3 data-i18n="f5Title">Создано для пульта</h3>
+              <p data-i18n="f5Desc">Чёткий белый фокус, предсказуемая D-Pad навигация без смещения, пошаговый Back и поддержка аппаратных медиа-клавиш.</p>
+            </div>
+            <div class="feature-card">
+              <div class="feature-icon">🛡</div>
+              <h3 data-i18n="f6Title">Приватность по умолчанию</h3>
+              <p data-i18n="f6Desc">Без аккаунтов, рекламных идентификаторов и аналитики. Локально хранятся только настройки языка, качества и субтитров.</p>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Screenshots -->
+      <section class="section" id="screenshots">
+        <div class="container">
+          <div class="section-header-row">
+            <div class="section-header">
+              <span class="section-badge" data-i18n="shotsBadge">СКРИНШОТЫ</span>
+              <h2 class="section-title" data-i18n="shotsTitle">Как выглядит приложение</h2>
+              <p class="section-subtitle" data-i18n="shotsSubtitle">Нажмите на любой снимок, чтобы открыть его в полном размере.</p>
+            </div>
+            <div class="gallery-tabs" role="tablist" aria-label="Screenshots platform">
+              <button type="button" class="gallery-tab active" data-gallery="phone" data-i18n="tabPhone">Смартфон</button>
+              <button type="button" class="gallery-tab" data-gallery="tv" data-i18n="tabTv">Chromecast &amp; TV</button>
+            </div>
+          </div>
+
+          <div class="gallery-grid gallery-phone" id="gallery-phone">
+            <figure class="shot-card">
+              <img src="assets/phone/01-home.png" alt="JW Video phone home screen" loading="lazy" />
+              <figcaption data-i18n="pCap1">Главный экран и навигация</figcaption>
+            </figure>
+            <figure class="shot-card">
+              <img src="assets/phone/02-latest-grid.png" alt="JW Video phone latest videos grid" loading="lazy" />
+              <figcaption data-i18n="pCap2">Новые видео (2 колонки)</figcaption>
+            </figure>
+            <figure class="shot-card">
+              <img src="assets/phone/03-languages.png" alt="JW Video phone language picker" loading="lazy" />
+              <figcaption data-i18n="pCap3">Выбор языка с поиском</figcaption>
+            </figure>
+            <figure class="shot-card">
+              <img src="assets/phone/04-player.png" alt="JW Video phone video player" loading="lazy" />
+              <figcaption data-i18n="pCap4">Сенсорный видеоплеер</figcaption>
+            </figure>
+          </div>
+
+          <div class="gallery-grid gallery-tv is-hidden" id="gallery-tv">
+            <figure class="shot-card">
+              <img src="assets/tv/01-home.jpg" alt="JW Video TV home screen" loading="lazy" />
+              <figcaption data-i18n="tCap1">Главный экран на TV</figcaption>
+            </figure>
+            <figure class="shot-card">
+              <img src="assets/tv/02-category.jpg" alt="JW Video TV category view" loading="lazy" />
+              <figcaption data-i18n="tCap2">Категории и ряды видео</figcaption>
+            </figure>
+            <figure class="shot-card">
+              <img src="assets/tv/03-player.jpg" alt="JW Video TV player HUD" loading="lazy" />
+              <figcaption data-i18n="tCap3">Плеер с HUD для пульта</figcaption>
+            </figure>
+            <figure class="shot-card">
+              <img src="assets/tv/04-languages.jpg" alt="JW Video TV language picker" loading="lazy" />
+              <figcaption data-i18n="tCap4">Переключение языка на TV</figcaption>
+            </figure>
+          </div>
+        </div>
+      </section>
+
+      <!-- Changelog -->
+      <section class="section" id="changelog">
+        <div class="container">
+          <div class="section-header">
+            <span class="section-badge" data-i18n="clBadge">ИСТОРИЯ ОБНОВЛЕНИЙ</span>
+            <h2 class="section-title" data-i18n="clTitle">Ченджлог по версиям</h2>
+            <p class="section-subtitle" data-i18n="clSubtitle">Актуальные изменения тестовых сборок Android / Chromecast.</p>
+          </div>
+          <div class="changelog-list" id="changelog-list"></div>
+        </div>
+      </section>
+
+      <!-- Privacy Card -->
+      <section class="section">
+        <div class="container">
+          <div class="legal-card">
+            <div>
+              <h3 data-i18n="legalTitle">Политика конфиденциальности</h3>
+              <p data-i18n="legalDesc">
+                JW Video не собирает, не хранит и не передаёт персональные данные пользователей. Подробнее о локальных настройках и сетевых запросах — в документе политики конфиденциальности.
+              </p>
+            </div>
+            <a class="btn btn-ghost" href="privacy-policy.html" data-i18n="legalBtn">Открыть политику конфиденциальности</a>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <footer class="site-footer">
+      <div class="container footer-inner">
+        <span>
+          <span data-i18n="footerDev">Разработчик: Serhii Maltsev · Пакет:</span>
+          <code>pl.sergiuszmalcew.jwvideo</code> · <code>videotek01.JWVideo</code>
+        </span>
+        <div class="footer-links">
+          <a href="privacy-policy.html" data-i18n="navPrivacy">Приватность</a>
+          <a href="https://github.com/Takeso-user/jw-broadcasting" target="_blank" rel="noopener noreferrer">GitHub</a>
+          <a href="mailto:kensai.takeso@gmail.com">kensai.takeso@gmail.com</a>
+        </div>
+      </div>
+    </footer>
+
+    <!-- Fullscreen Screenshot Lightbox -->
+    <div class="lightbox is-hidden" id="lightbox" role="dialog" aria-modal="true" aria-label="Screenshot preview">
+      <button type="button" class="lightbox-close" id="lightbox-close" aria-label="Close">✕</button>
+      <div class="lightbox-inner">
+        <img class="lightbox-img" id="lightbox-img" src="" alt="" />
+        <div class="lightbox-caption" id="lightbox-caption"></div>
+      </div>
+    </div>
+
     <script src="changelogs.js"></script>
-    <script>
-      (function () {
-        var currentLang = "ru";
-        var listEl = document.getElementById("changelog-list");
-        var headingEl = document.getElementById("changelog-heading");
-        var buttons = document.querySelectorAll(".lang-btn");
-
-        function render() {
-          var entries = (window.JW_VIDEO_CHANGELOGS && window.JW_VIDEO_CHANGELOGS.chromecast) || [];
-          headingEl.textContent = currentLang === "ru" ? "История обновлений" : "Release History";
-          listEl.innerHTML = entries
-            .map(function (entry) {
-              var items = (entry[currentLang] || entry.en || [])
-                .map(function (item) {
-                  return "<li>" + item + "</li>";
-                })
-                .join("");
-              var buildLabel = currentLang === "ru" ? "сборка " + entry.build : "build " + entry.build;
-              return (
-                '<article class="changelog-card">' +
-                '<div class="changelog-meta">' +
-                '<div><span class="changelog-ver">v' + entry.version + '</span>' +
-                '<span class="changelog-build">' + buildLabel + '</span></div>' +
-                '<span class="changelog-date">' + entry.date + '</span>' +
-                "</div>" +
-                '<ul class="changelog-items">' + items + "</ul>" +
-                "</article>"
-              );
-            })
-            .join("");
-        }
-
-        buttons.forEach(function (btn) {
-          btn.addEventListener("click", function () {
-            currentLang = btn.getAttribute("data-lang") || "ru";
-            buttons.forEach(function (b) {
-              b.classList.toggle("active", b === btn);
-            });
-            render();
-          });
-        });
-
-        render();
-      })();
-    </script>
+    <script src="app.js"></script>
   </body>
 </html>
