@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <style name="Theme.JWVideoTV" parent="android:Theme.DeviceDefault.NoActionBar">
+    <style name="Theme.JWVideoTV" parent="Theme.AppCompat.NoActionBar">
         <item name="android:windowBackground">#08090C</item>
         <item name="android:colorBackground">#08090C</item>
         <item name="android:statusBarColor">#08090C</item>

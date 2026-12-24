@@ -4,6 +4,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.focusGroup
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -19,21 +20,26 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
@@ -43,6 +49,8 @@ import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -70,11 +78,9 @@ fun TvModalHost(
         modifier = Modifier
             .fillMaxSize()
             .background(Color(0xC8050609))
-            .clickable(
-                interactionSource = remember { MutableInteractionSource() },
-                indication = null,
-                onClick = onDismiss,
-            )
+            .pointerInput(onDismiss) {
+                detectTapGestures { onDismiss() }
+            }
             .systemBarsPadding()
             .imePadding()
             .padding(horizontal = if (layout.isCompact) 14.dp else 24.dp, vertical = 20.dp)
@@ -99,11 +105,9 @@ fun TvModalHost(
                 .clip(boxShape)
                 .background(TvColors.BgElevated)
                 .border(1.dp, TvColors.BorderStrong, boxShape)
-                .clickable(
-                    interactionSource = remember { MutableInteractionSource() },
-                    indication = null,
-                    onClick = {},
-                )
+                .pointerInput(Unit) {
+                    detectTapGestures { }
+                }
                 .padding(if (layout.isCompact) 18.dp else 24.dp)
                 .focusGroup(),
             verticalArrangement = Arrangement.spacedBy(if (layout.isCompact) 12.dp else 16.dp),
@@ -130,8 +134,14 @@ fun TvModalHost(
     }
 }
 
+@OptIn(ExperimentalComposeUiApi::class)
 @Composable
-private fun ModalHeader(title: String, onClose: () -> Unit) {
+private fun ModalHeader(
+    title: String,
+    onClose: () -> Unit,
+    closeFocusRequester: FocusRequester? = null,
+    downFocusRequester: FocusRequester? = null,
+) {
     Row(
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.SpaceBetween,
@@ -143,10 +153,24 @@ private fun ModalHeader(title: String, onClose: () -> Unit) {
             fontSize = 20.sp,
             fontWeight = FontWeight.SemiBold,
         )
-        TvPillButton(text = "✕", onClick = onClose, compact = true)
+        TvPillButton(
+            text = "✕",
+            onClick = onClose,
+            compact = true,
+            focusRequester = closeFocusRequester,
+            modifier = Modifier
+                .testTag("modal_close")
+                .linearFocusOrder(
+                    left = null,
+                    right = null,
+                    up = FocusRequester.Cancel,
+                    down = downFocusRequester,
+                ),
+        )
     }
 }
 
+@OptIn(ExperimentalComposeUiApi::class)
 @Composable
 private fun androidx.compose.foundation.layout.ColumnScope.QualityModalContent(
     currentQuality: String,
@@ -154,17 +178,39 @@ private fun androidx.compose.foundation.layout.ColumnScope.QualityModalContent(
     onDismiss: () -> Unit,
 ) {
     val layout = LocalAppLayout.current
-    val selectedFocus = remember { FocusRequester() }
     val selectedIdx = DEFAULT_QUALITY_OPTIONS.indexOfFirst { it.value == currentQuality }.coerceAtLeast(0)
-    LaunchedEffect(layout.isTv) {
-        if (layout.isTv) {
-            runCatching { selectedFocus.requestFocus() }
+    val listState = rememberLazyListState(initialFirstVisibleItemIndex = selectedIdx)
+    val closeFocus = remember { FocusRequester() }
+    val listEntryFocus = remember { FocusRequester() }
+    var lastFocusedIndex by remember { mutableIntStateOf(selectedIdx) }
+    val entryIndex by remember {
+        derivedStateOf {
+            TvFocusLogic.resolveVerticalListEntryIndex(
+                visibleIndices = listState.layoutInfo.visibleItemsInfo.map { it.index },
+                totalItems = DEFAULT_QUALITY_OPTIONS.size,
+                lastFocusedIndex = lastFocusedIndex,
+            )
         }
     }
 
-    ModalHeader(title = "Качество стриминга по умолчанию", onClose = onDismiss)
+    LaunchedEffect(layout.isTv) {
+        if (layout.isTv) {
+            listState.scrollToItem(selectedIdx)
+            withFrameNanos { }
+            withFrameNanos { }
+            runCatching { listEntryFocus.requestFocus() }
+        }
+    }
+
+    ModalHeader(
+        title = "Качество стриминга по умолчанию",
+        onClose = onDismiss,
+        closeFocusRequester = closeFocus,
+        downFocusRequester = listEntryFocus,
+    )
 
     LazyColumn(
+        state = listState,
         modifier = Modifier.weight(1f, fill = false),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
@@ -174,13 +220,23 @@ private fun androidx.compose.foundation.layout.ColumnScope.QualityModalContent(
                 title = opt.label,
                 subtitle = opt.description,
                 selected = isSelected,
-                focusRequester = if (idx == selectedIdx) selectedFocus else null,
+                focusRequester = if (idx == entryIndex) listEntryFocus else null,
+                modifier = Modifier
+                    .testTag("modal_quality_$idx")
+                    .onFocusChanged { if (it.isFocused) lastFocusedIndex = idx }
+                    .focusProperties {
+                        left = FocusRequester.Cancel
+                        right = FocusRequester.Cancel
+                        if (idx == 0) up = closeFocus
+                        if (idx == DEFAULT_QUALITY_OPTIONS.lastIndex) down = FocusRequester.Cancel
+                    },
                 onClick = { onSelect(opt.value) },
             )
         }
     }
 }
 
+@OptIn(ExperimentalComposeUiApi::class)
 @Composable
 private fun androidx.compose.foundation.layout.ColumnScope.LanguageModalContent(
     currentLangCode: String,
@@ -191,7 +247,6 @@ private fun androidx.compose.foundation.layout.ColumnScope.LanguageModalContent(
     val layout = LocalAppLayout.current
     var query by remember { mutableStateOf("") }
     var searchFocused by remember { mutableStateOf(false) }
-    val selectedFocus = remember { FocusRequester() }
 
     val sorted = remember(languages) { sortLanguagesWithPopular(languages).all }
     val filtered = remember(sorted, query) {
@@ -208,13 +263,42 @@ private fun androidx.compose.foundation.layout.ColumnScope.LanguageModalContent(
         list.take(120)
     }
 
-    LaunchedEffect(languages.isNotEmpty(), layout.isTv) {
-        if (layout.isTv && languages.isNotEmpty()) {
-            runCatching { selectedFocus.requestFocus() }
+    val selectedIdx = remember(filtered, currentLangCode) {
+        filtered.indexOfFirst { it.code == currentLangCode }.coerceAtLeast(0)
+    }
+    val listState = rememberLazyListState(
+        initialFirstVisibleItemIndex = if (filtered.isNotEmpty()) selectedIdx else 0,
+    )
+    val closeFocus = remember { FocusRequester() }
+    val searchFocus = remember { FocusRequester() }
+    val listEntryFocus = remember { FocusRequester() }
+    var lastFocusedIndex by remember(filtered.size, selectedIdx) { mutableIntStateOf(selectedIdx) }
+    val entryIndex by remember(filtered.size) {
+        derivedStateOf {
+            TvFocusLogic.resolveVerticalListEntryIndex(
+                visibleIndices = listState.layoutInfo.visibleItemsInfo.map { it.index },
+                totalItems = filtered.size,
+                lastFocusedIndex = lastFocusedIndex,
+            )
         }
     }
 
-    ModalHeader(title = "Выбор языка", onClose = onDismiss)
+    LaunchedEffect(languages.isNotEmpty(), layout.isTv) {
+        if (layout.isTv && filtered.isNotEmpty()) {
+            lastFocusedIndex = selectedIdx
+            listState.scrollToItem(selectedIdx)
+            withFrameNanos { }
+            withFrameNanos { }
+            runCatching { listEntryFocus.requestFocus() }
+        }
+    }
+
+    ModalHeader(
+        title = "Выбор языка",
+        onClose = onDismiss,
+        closeFocusRequester = closeFocus,
+        downFocusRequester = searchFocus,
+    )
 
     val searchShape = RoundedCornerShape(12.dp)
     Box(
@@ -244,6 +328,30 @@ private fun androidx.compose.foundation.layout.ColumnScope.LanguageModalContent(
             cursorBrush = SolidColor(TvColors.Accent),
             modifier = Modifier
                 .fillMaxWidth()
+                .testTag("modal_lang_search")
+                .focusRequester(searchFocus)
+                .focusProperties {
+                    up = closeFocus
+                    down = if (filtered.isNotEmpty()) listEntryFocus else FocusRequester.Cancel
+                    left = FocusRequester.Cancel
+                    right = FocusRequester.Cancel
+                }
+                .onPreviewKeyEvent { evt ->
+                    if (evt.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
+                    when (evt.key) {
+                        Key.DirectionUp -> {
+                            runCatching { closeFocus.requestFocus() }
+                            true
+                        }
+                        Key.DirectionDown -> {
+                            if (filtered.isNotEmpty()) {
+                                runCatching { listEntryFocus.requestFocus() }
+                            }
+                            true
+                        }
+                        else -> false
+                    }
+                }
                 .onFocusChanged { searchFocused = it.isFocused },
         )
     }
@@ -264,19 +372,28 @@ private fun androidx.compose.foundation.layout.ColumnScope.LanguageModalContent(
         )
     } else {
         LazyColumn(
+            state = listState,
             modifier = Modifier
                 .weight(1f, fill = false)
                 .heightIn(max = if (layout.isCompact) 420.dp else 360.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            items(filtered, key = { it.code }) { lang ->
+            itemsIndexed(filtered, key = { _, lang -> lang.code }) { idx, lang ->
                 val isSelected = lang.code == currentLangCode
-                val useFocus = isSelected || (filtered.firstOrNull()?.code == lang.code && filtered.none { it.code == currentLangCode })
                 ModalSelectableRow(
                     title = lang.displayName(),
                     subtitle = lang.subtitleName(),
                     selected = isSelected,
-                    focusRequester = if (useFocus) selectedFocus else null,
+                    focusRequester = if (idx == entryIndex) listEntryFocus else null,
+                    modifier = Modifier
+                        .testTag("modal_lang_$idx")
+                        .onFocusChanged { if (it.isFocused) lastFocusedIndex = idx }
+                        .focusProperties {
+                            left = FocusRequester.Cancel
+                            right = FocusRequester.Cancel
+                            if (idx == 0) up = searchFocus
+                            if (idx == filtered.lastIndex) down = FocusRequester.Cancel
+                        },
                     onClick = { onSelect(lang.code) },
                 )
             }
@@ -284,21 +401,29 @@ private fun androidx.compose.foundation.layout.ColumnScope.LanguageModalContent(
     }
 }
 
+@OptIn(ExperimentalComposeUiApi::class)
 @Composable
 private fun ExitModalContent(
     onCancel: () -> Unit,
     onConfirm: () -> Unit,
 ) {
     val layout = LocalAppLayout.current
+    val closeFocus = remember { FocusRequester() }
     val cancelFocus = remember { FocusRequester() }
     val exitFocus = remember { FocusRequester() }
     LaunchedEffect(layout.isTv) {
         if (layout.isTv) {
+            withFrameNanos { }
             runCatching { cancelFocus.requestFocus() }
         }
     }
 
-    ModalHeader(title = "Выйти из JW Video?", onClose = onCancel)
+    ModalHeader(
+        title = "Выйти из JW Video?",
+        onClose = onCancel,
+        closeFocusRequester = closeFocus,
+        downFocusRequester = cancelFocus,
+    )
 
     Text(
         text = "Вы действительно хотите закрыть приложение?",
@@ -317,14 +442,28 @@ private fun ExitModalContent(
             onClick = onCancel,
             primary = false,
             focusRequester = cancelFocus,
-            modifier = Modifier.linearFocusOrder(left = null, right = exitFocus),
+            modifier = Modifier
+                .testTag("modal_exit_cancel")
+                .linearFocusOrder(
+                    left = null,
+                    right = exitFocus,
+                    up = closeFocus,
+                    down = FocusRequester.Cancel,
+                ),
         )
         TvPillButton(
             text = "Выйти",
             onClick = onConfirm,
             primary = true,
             focusRequester = exitFocus,
-            modifier = Modifier.linearFocusOrder(left = cancelFocus, right = null),
+            modifier = Modifier
+                .testTag("modal_exit_confirm")
+                .linearFocusOrder(
+                    left = cancelFocus,
+                    right = null,
+                    up = closeFocus,
+                    down = FocusRequester.Cancel,
+                ),
         )
     }
 }
@@ -335,6 +474,7 @@ fun ModalSelectableRow(
     subtitle: String,
     selected: Boolean,
     onClick: () -> Unit,
+    modifier: Modifier = Modifier,
     focusRequester: FocusRequester? = null,
 ) {
     var isFocused by remember { mutableStateOf(false) }
@@ -346,7 +486,7 @@ fun ModalSelectableRow(
     }
 
     Row(
-        modifier = Modifier
+        modifier = modifier
             .fillMaxWidth()
             .then(if (focusRequester != null) Modifier.focusRequester(focusRequester) else Modifier)
             .onFocusChanged { isFocused = it.isFocused }

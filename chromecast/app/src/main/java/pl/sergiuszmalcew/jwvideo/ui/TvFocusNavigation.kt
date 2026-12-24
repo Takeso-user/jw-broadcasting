@@ -137,6 +137,24 @@ object TvFocusLogic {
     }
 
     /**
+     * Picks an attached item index inside a vertically scrolled list (drawer/modal) so
+     * initial focus lands on the selected item even when it starts off-screen, and after
+     * scrolling the entry requester always remains attached to a composed visible row.
+     */
+    fun resolveVerticalListEntryIndex(
+        visibleIndices: List<Int>,
+        totalItems: Int,
+        lastFocusedIndex: Int,
+    ): Int {
+        if (totalItems <= 0) return -1
+        val clampedTarget = lastFocusedIndex.coerceIn(0, totalItems - 1)
+        val validVisible = visibleIndices.filter { it in 0 until totalItems }
+        if (validVisible.isEmpty()) return clampedTarget
+        if (clampedTarget in validVisible) return clampedTarget
+        return validVisible.first()
+    }
+
+    /**
      * Breadth-first reachability check over D-Pad navigation edges (UP/DOWN/LEFT/RIGHT)
      * to verify every focusable element on a screen can be reached from [startId].
      */

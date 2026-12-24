@@ -2,11 +2,11 @@ package pl.sergiuszmalcew.jwvideo
 
 import android.graphics.Color
 import android.os.Bundle
-import androidx.activity.ComponentActivity
 import androidx.activity.OnBackPressedCallback
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.appcompat.app.AppCompatActivity
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -27,6 +27,8 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewmodel.compose.viewModel
+import pl.sergiuszmalcew.jwvideo.cast.CastController
+import pl.sergiuszmalcew.jwvideo.cast.CastLogic
 import pl.sergiuszmalcew.jwvideo.data.DEFAULT_QUALITY_OPTIONS
 import pl.sergiuszmalcew.jwvideo.data.ImageLoader
 import pl.sergiuszmalcew.jwvideo.data.JwApiClient
@@ -52,7 +54,9 @@ import pl.sergiuszmalcew.jwvideo.ui.TvTopBar
 import pl.sergiuszmalcew.jwvideo.ui.blockFocusWhen
 import pl.sergiuszmalcew.jwvideo.ui.isTelevisionDevice
 
-class MainActivity : ComponentActivity() {
+class MainActivity : AppCompatActivity() {
+    private var castController: CastController? = null
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge(
@@ -65,6 +69,9 @@ class MainActivity : ComponentActivity() {
         val imageLoader = ImageLoader()
         val networkMonitor = NetworkMonitor(applicationContext)
         val isTv = isTelevisionDevice(applicationContext)
+        val controller = CastController(applicationContext, isTv = isTv).also {
+            castController = it
+        }
 
         setContent {
             val widthDp = LocalConfiguration.current.screenWidthDp
@@ -113,11 +120,18 @@ class MainActivity : ComponentActivity() {
                     vm = vm,
                     api = api,
                     imageLoader = imageLoader,
+                    castController = controller,
                     state = uiState,
                     onExitApp = { finish() },
                 )
             }
         }
+    }
+
+    override fun onDestroy() {
+        castController?.release()
+        castController = null
+        super.onDestroy()
     }
 }
 
@@ -126,10 +140,12 @@ private fun JWVideoTvApp(
     vm: MainViewModel,
     api: JwApiClient,
     imageLoader: ImageLoader,
+    castController: CastController,
     state: pl.sergiuszmalcew.jwvideo.ui.AppUiState,
     onExitApp: () -> Unit,
 ) {
     val layout = LocalAppLayout.current
+    val castState by castController.state.collectAsState()
     val activeTab = when (val entry = state.currentEntry) {
         is NavEntry.Home -> "home"
         is NavEntry.Category -> if (entry.key == "LatestVideos") "latest" else "categories"
@@ -168,6 +184,7 @@ private fun JWVideoTvApp(
                 activeTab = activeTab,
                 qualityLabel = qualityLabel,
                 languageLabel = state.currentLanguageLabel(),
+                showCastButton = CastLogic.shouldShowCastUi(layout.isTv, castState.isAvailable),
                 onBack = { vm.handleCatalogBack() },
                 onHome = { vm.navigateToHome(replace = true) },
                 onLatest = { vm.navigateToCategory("LatestVideos", "Новые видео") },
@@ -249,6 +266,8 @@ private fun JWVideoTvApp(
                 languages = state.languages,
                 preferredQuality = state.preferredQuality,
                 subtitlesEnabled = state.subtitlesEnabled,
+                castController = castController,
+                castState = castState,
                 onQualityChanged = { vm.updatePlayerQuality(it) },
                 onSubtitlesChanged = { vm.updateSubtitlesEnabled(it) },
                 onClose = { vm.closePlayer() },

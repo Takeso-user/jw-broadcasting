@@ -231,6 +231,8 @@ if [ -z "$RUNNING_EMULATOR" ]; then
 fi
 
 echo -e "${GREEN}✓ Target Emulator:${NC} ${BOLD}${RUNNING_EMULATOR}${NC}"
+# Refresh NTP clock after restoring stale AVD snapshots to avoid TLS "Chain validation failed"
+adb -s "$RUNNING_EMULATOR" shell cmd network_time_update_service force_refresh >/dev/null 2>&1 || true
 
 cd "$PROJECT_DIR"
 if [ "$SKIP_BUILD" = false ]; then

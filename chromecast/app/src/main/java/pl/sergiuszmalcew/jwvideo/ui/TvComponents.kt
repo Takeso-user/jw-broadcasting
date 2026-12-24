@@ -63,6 +63,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import pl.sergiuszmalcew.jwvideo.BuildConfig
+import pl.sergiuszmalcew.jwvideo.cast.CastRouteButton
 import pl.sergiuszmalcew.jwvideo.data.CategoryItem
 import pl.sergiuszmalcew.jwvideo.data.ImageLoader
 import pl.sergiuszmalcew.jwvideo.data.MediaItem
@@ -176,6 +177,7 @@ fun TvTopBar(
     activeTab: String,
     qualityLabel: String,
     languageLabel: String,
+    showCastButton: Boolean = false,
     onBack: () -> Unit,
     onHome: () -> Unit,
     onLatest: () -> Unit,
@@ -279,6 +281,9 @@ fun TvTopBar(
                 horizontalArrangement = Arrangement.spacedBy(if (compact) 6.dp else 8.dp),
                 modifier = Modifier.padding(start = 8.dp),
             ) {
+                if (showCastButton) {
+                    CastRouteButton()
+                }
                 TvChipButton(
                     prefix = "HD",
                     label = qualityLabel,

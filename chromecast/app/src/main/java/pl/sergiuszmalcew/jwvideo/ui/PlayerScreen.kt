@@ -34,6 +34,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -42,7 +43,9 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
@@ -68,6 +71,7 @@ import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -85,6 +89,10 @@ import androidx.media3.common.Player
 import androidx.media3.common.VideoSize
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.session.MediaSession
+import pl.sergiuszmalcew.jwvideo.cast.CastController
+import pl.sergiuszmalcew.jwvideo.cast.CastLogic
+import pl.sergiuszmalcew.jwvideo.cast.CastRouteButton
+import pl.sergiuszmalcew.jwvideo.cast.CastState
 import pl.sergiuszmalcew.jwvideo.data.ImageLoader
 import pl.sergiuszmalcew.jwvideo.data.JwApiClient
 import pl.sergiuszmalcew.jwvideo.data.LanguageItem
@@ -109,6 +117,8 @@ fun PlayerScreen(
     languages: List<LanguageItem>,
     preferredQuality: String,
     subtitlesEnabled: Boolean,
+    castController: CastController? = null,
+    castState: CastState = CastState(),
     onQualityChanged: (String) -> Unit,
     onSubtitlesChanged: (Boolean) -> Unit,
     onClose: () -> Unit,
@@ -117,6 +127,8 @@ fun PlayerScreen(
     val layout = LocalAppLayout.current
     val scope = rememberCoroutineScope()
     var isLandscapeForced by remember { mutableStateOf(false) }
+    val isCasting = castState.isConnected && castController != null
+    var wasCasting by remember { mutableStateOf(false) }
 
     var playlist by remember(session) { mutableStateOf(session.playlist) }
     var currentIndex by remember(session) { mutableIntStateOf(session.startIndex) }
@@ -196,6 +208,26 @@ fun PlayerScreen(
         hudInteractionTick++
     }
 
+    fun startCastingCurrentStream(resumePosMs: Long, shouldPlay: Boolean): Boolean {
+        val controller = castController ?: return false
+        val item = currentMedia ?: return false
+        val stream = activeStream ?: return false
+        val streamUrl = stream.progressiveDownloadURL.orEmpty()
+        if (streamUrl.isBlank()) return false
+        val vttUrl = getSubtitleUrl(item, stream)
+        return controller.castVideo(
+            title = item.title ?: "Видео",
+            subtitle = session.contextTitle.ifBlank { null },
+            streamUrl = streamUrl,
+            imageUrl = getBestImage(item.images, preferHero = true),
+            subtitleVttUrl = vttUrl,
+            subtitlesEnabled = subtitlesEnabled,
+            startPositionMs = resumePosMs,
+            autoPlay = shouldPlay,
+            playbackRate = playbackRate,
+        )
+    }
+
     fun loadPlaylistItem(
         index: Int,
         langOverride: String? = null,
@@ -243,28 +275,36 @@ fun PlayerScreen(
                 activeStream = picked
 
                 val streamUrl = picked.progressiveDownloadURL.orEmpty()
+                val vttUrl = getSubtitleUrl(item, picked)
+                hasSubtitles = !vttUrl.isNullOrBlank()
+                subtitleCues = emptyList()
+
                 exoPlayer.setMediaItem(ExoMediaItem.fromUri(streamUrl))
                 exoPlayer.prepare()
                 if (resumeTimeMs > 0L) {
                     exoPlayer.seekTo(resumeTimeMs)
                 }
                 exoPlayer.setPlaybackSpeed(playbackRate)
-                exoPlayer.playWhenReady = shouldPlay
                 exoPlayer.volume = if (isMuted) 0f else 1f
 
-                val vttUrl = getSubtitleUrl(item, picked)
-                hasSubtitles = !vttUrl.isNullOrBlank()
-                subtitleCues = emptyList()
-                if (!vttUrl.isNullOrBlank() && subtitlesEnabled) {
-                    runCatching { api.fetchText(vttUrl) }
-                        .onSuccess { raw ->
-                            if (reqId == loadRequestId) {
-                                subtitleCues = parseWebVtt(raw)
+                if (isCasting) {
+                    exoPlayer.playWhenReady = false
+                    startCastingCurrentStream(resumeTimeMs, shouldPlay)
+                    isPlaying = shouldPlay
+                    isBuffering = false
+                } else {
+                    exoPlayer.playWhenReady = shouldPlay
+                    if (!vttUrl.isNullOrBlank() && subtitlesEnabled) {
+                        runCatching { api.fetchText(vttUrl) }
+                            .onSuccess { raw ->
+                                if (reqId == loadRequestId) {
+                                    subtitleCues = parseWebVtt(raw)
+                                }
                             }
-                        }
-                        .onFailure {
-                            if (reqId == loadRequestId) showToast("Субтитры недоступны")
-                        }
+                            .onFailure {
+                                if (reqId == loadRequestId) showToast("Субтитры недоступны")
+                            }
+                    }
                 }
             } catch (t: Throwable) {
                 if (reqId != loadRequestId) return@launch
@@ -276,6 +316,10 @@ fun PlayerScreen(
     }
 
     fun syncSubtitlesOnly(enabled: Boolean) {
+        if (isCasting) {
+            castController?.setSubtitlesEnabled(enabled)
+            return
+        }
         scope.launch {
             val vttUrl = getSubtitleUrl(currentMedia, activeStream)
             hasSubtitles = !vttUrl.isNullOrBlank()
@@ -290,7 +334,11 @@ fun PlayerScreen(
     }
 
     fun togglePlayPause() {
-        if (exoPlayer.isPlaying) {
+        if (isCasting) {
+            val nowPlaying = castController?.togglePlayPause() ?: false
+            isPlaying = nowPlaying
+            showToast(if (nowPlaying) "▶ Воспроизведение" else "⏸ Пауза")
+        } else if (exoPlayer.isPlaying) {
             exoPlayer.pause()
             showToast("⏸ Пауза")
         } else {
@@ -301,10 +349,19 @@ fun PlayerScreen(
     }
 
     fun seekBySeconds(deltaSec: Int) {
-        val total = exoPlayer.duration.takeIf { it > 0 } ?: ((currentMedia?.duration ?: 0.0) * 1000.0).toLong()
+        val total = if (isCasting) {
+            durationMs
+        } else {
+            exoPlayer.duration.takeIf { it > 0 } ?: ((currentMedia?.duration ?: 0.0) * 1000.0).toLong()
+        }
         if (total <= 0L) return
-        val next = PlayerLogic.clampSeekPositionMs(exoPlayer.currentPosition, deltaSec * 1000L, total)
-        exoPlayer.seekTo(next)
+        val basePos = if (isCasting) positionMs else exoPlayer.currentPosition
+        val next = PlayerLogic.clampSeekPositionMs(basePos, deltaSec * 1000L, total)
+        if (isCasting) {
+            castController?.seekTo(next)
+        } else {
+            exoPlayer.seekTo(next)
+        }
         positionMs = next
         showToast(if (deltaSec > 0) "+$deltaSec сек" else "$deltaSec сек")
         bumpHud()
@@ -312,7 +369,11 @@ fun PlayerScreen(
 
     fun toggleMute() {
         isMuted = !isMuted
-        exoPlayer.volume = if (isMuted) 0f else 1f
+        if (isCasting) {
+            castController?.setMuted(isMuted)
+        } else {
+            exoPlayer.volume = if (isMuted) 0f else 1f
+        }
         showToast(if (isMuted) "🔇 Звук выключен" else "🔊 Звук включён")
         bumpHud()
     }
@@ -323,9 +384,14 @@ fun PlayerScreen(
     }
 
     fun playPrevious() {
-        val target = PlayerLogic.resolvePreviousAction(exoPlayer.currentPosition, currentIndex) ?: return
+        val pos = if (isCasting) positionMs else exoPlayer.currentPosition
+        val target = PlayerLogic.resolvePreviousAction(pos, currentIndex) ?: return
         if (target == currentIndex) {
-            exoPlayer.seekTo(0L)
+            if (isCasting) {
+                castController?.seekTo(0L)
+            } else {
+                exoPlayer.seekTo(0L)
+            }
             positionMs = 0L
             showToast("С начала")
             bumpHud()
@@ -456,9 +522,47 @@ fun PlayerScreen(
         withFrameNanos { }
         when (TvFocusLogic.resolvePlayerFocusTarget(errorMessage != null, activeDrawer != null, hudVisible)) {
             PlayerFocusTarget.ERROR_RETRY -> runCatching { retryFocus.requestFocus() }
-            PlayerFocusTarget.DRAWER_ITEM -> runCatching { drawerFocus.requestFocus() }
+            PlayerFocusTarget.DRAWER_ITEM -> Unit // Owned by PlayerDrawerOverlay after scrollToItem settles
             PlayerFocusTarget.HUD_PLAY_PAUSE -> runCatching { playPauseFocus.requestFocus() }
             PlayerFocusTarget.HIDDEN_HUD_SINK -> runCatching { hiddenHudFocus.requestFocus() }
+        }
+    }
+
+    // Advance playlist automatically when remote Chromecast playback finishes
+    DisposableEffect(castController, currentIndex, playlist.size) {
+        castController?.onRemoteMediaFinished = {
+            val nextIdx = PlayerLogic.resolveNextIndex(currentIndex, playlist.size)
+            if (nextIdx != null) {
+                showToast("Следующее видео…")
+                loadPlaylistItem(nextIdx)
+            } else {
+                hudVisible = true
+            }
+        }
+        onDispose {
+            castController?.onRemoteMediaFinished = null
+        }
+    }
+
+    // Seamless handoff between local ExoPlayer and connected Chromecast device
+    LaunchedEffect(isCasting) {
+        if (isCasting && !wasCasting) {
+            wasCasting = true
+            val pos = exoPlayer.currentPosition.coerceAtLeast(0L)
+            exoPlayer.pause()
+            hudVisible = true
+            if (activeStream != null) {
+                startCastingCurrentStream(pos, shouldPlay = true)
+                showToast(CastLogic.buildCastingStatusText(castState.deviceName))
+            }
+        } else if (!isCasting && wasCasting) {
+            wasCasting = false
+            val resumePos = positionMs.coerceAtLeast(0L)
+            if (resumePos > 0L) {
+                exoPlayer.seekTo(resumePos)
+            }
+            exoPlayer.play()
+            showToast("Воспроизведение на устройстве")
         }
     }
 
@@ -468,23 +572,33 @@ fun PlayerScreen(
     }
 
     // Poll playback position + buffered progress smoothly while open
-    LaunchedEffect(exoPlayer) {
+    LaunchedEffect(exoPlayer, isCasting, castController) {
         while (true) {
-            positionMs = exoPlayer.currentPosition.coerceAtLeast(0L)
-            val dur = exoPlayer.duration
-            if (dur > 0L) {
-                durationMs = dur
-                bufferedPct = (exoPlayer.bufferedPosition.toFloat() / dur.toFloat()).coerceIn(0f, 1f)
+            if (isCasting && castController != null) {
+                castController.pollProgress()
+                val remote = castController.state.value
+                positionMs = remote.remotePositionMs.coerceAtLeast(0L)
+                durationMs = remote.remoteDurationMs.takeIf { it > 0L }
+                    ?: ((currentMedia?.duration ?: 0.0) * 1000.0).toLong()
+                isPlaying = remote.remoteIsPlaying
+                bufferedPct = 1f
             } else {
-                durationMs = ((currentMedia?.duration ?: 0.0) * 1000.0).toLong()
+                positionMs = exoPlayer.currentPosition.coerceAtLeast(0L)
+                val dur = exoPlayer.duration
+                if (dur > 0L) {
+                    durationMs = dur
+                    bufferedPct = (exoPlayer.bufferedPosition.toFloat() / dur.toFloat()).coerceIn(0f, 1f)
+                } else {
+                    durationMs = ((currentMedia?.duration ?: 0.0) * 1000.0).toLong()
+                }
             }
             delay(200L)
         }
     }
 
-    // Auto-hide HUD after 4.5s while playing
-    LaunchedEffect(hudVisible, isPlaying, activeDrawer, errorMessage, hudInteractionTick) {
-        if (hudVisible && isPlaying && activeDrawer == null && errorMessage == null) {
+    // Auto-hide HUD after 4.5s while playing locally (keep visible while casting)
+    LaunchedEffect(hudVisible, isPlaying, isCasting, activeDrawer, errorMessage, hudInteractionTick) {
+        if (hudVisible && isPlaying && !isCasting && activeDrawer == null && errorMessage == null) {
             delay(4500L)
             hudVisible = false
         }
@@ -609,10 +723,8 @@ fun PlayerScreen(
         BoxWithConstraints(
             modifier = Modifier
                 .fillMaxSize()
-                .clickable(
-                    interactionSource = remember { MutableInteractionSource() },
-                    indication = null,
-                    onClick = {
+                .pointerInput(Unit) {
+                    detectTapGestures {
                         if (activeDrawer != null) {
                             activeDrawer = null
                         } else if (hudVisible) {
@@ -620,8 +732,8 @@ fun PlayerScreen(
                         } else {
                             bumpHud()
                         }
-                    },
-                ),
+                    }
+                },
             contentAlignment = Alignment.Center,
         ) {
             val clampedAspect = videoAspectRatio.coerceIn(0.5f, 2.5f)
@@ -648,8 +760,51 @@ fun PlayerScreen(
             )
         }
 
+        // Casting status overlay when streaming to a Chromecast receiver
+        if (isCasting) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(Color(0xE008090C)),
+                contentAlignment = Alignment.Center,
+            ) {
+                Column(
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                    modifier = Modifier.padding(horizontal = 32.dp),
+                ) {
+                    NetworkImage(
+                        url = getBestImage(currentMedia?.images, preferHero = true),
+                        imageLoader = imageLoader,
+                        maxWidthPx = 640,
+                        fallbackTitle = currentMedia?.title,
+                        modifier = Modifier
+                            .width(240.dp)
+                            .aspectRatio(16f / 9f)
+                            .clip(RoundedCornerShape(14.dp))
+                            .border(1.dp, TvColors.BorderStrong, RoundedCornerShape(14.dp)),
+                    )
+                    Text(
+                        text = "📺  ${CastLogic.buildCastingStatusText(castState.deviceName)}",
+                        color = TvColors.Accent,
+                        fontSize = 16.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        textAlign = TextAlign.Center,
+                    )
+                    Text(
+                        text = currentMedia?.title.orEmpty(),
+                        color = TvColors.TextPrimary,
+                        fontSize = 15.sp,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                        textAlign = TextAlign.Center,
+                    )
+                }
+            }
+        }
+
         // Subtitle overlay
-        if (!activeSubtitle.isNullOrBlank()) {
+        if (!activeSubtitle.isNullOrBlank() && !isCasting) {
             Box(
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
@@ -786,10 +941,14 @@ fun PlayerScreen(
             val progressFraction = if (durationMs > 0L) (positionMs.toFloat() / durationMs.toFloat()).coerceIn(0f, 1f) else 0f
 
             fun seekToFraction(fraction: Float) {
-                val total = exoPlayer.duration.takeIf { it > 0 } ?: durationMs
+                val total = if (isCasting) durationMs else (exoPlayer.duration.takeIf { it > 0 } ?: durationMs)
                 if (total <= 0L) return
                 val targetMs = AdaptiveLayoutLogic.scrubFractionToPositionMs(fraction, total)
-                exoPlayer.seekTo(targetMs)
+                if (isCasting) {
+                    castController?.seekTo(targetMs)
+                } else {
+                    exoPlayer.seekTo(targetMs)
+                }
                 positionMs = targetMs
                 bumpHud()
             }
@@ -1109,6 +1268,9 @@ fun PlayerScreen(
                             horizontalArrangement = Arrangement.spacedBy(6.dp),
                             modifier = Modifier.padding(start = 8.dp),
                         ) {
+                            if (CastLogic.shouldShowCastUi(layout.isTv, castState.isAvailable)) {
+                                CastRouteButton()
+                            }
                             HudBadge(qualityBadge, accent = true)
                             TvPillButton(
                                 text = if (isLandscapeForced) "▯" else "⛶",
@@ -1293,233 +1455,380 @@ fun PlayerScreen(
         }
 
         // Side drawer / Mobile bottom sheet (Quality / Speed / Language / Playlist)
-        if (activeDrawer != null) {
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .background(Color(0x88000000))
-                    .clickable(
-                        interactionSource = remember { MutableInteractionSource() },
-                        indication = null,
-                        onClick = { activeDrawer = null },
-                    ),
-            ) {
-                val drawerShape = if (layout.isCompact) {
-                    RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp)
-                } else {
-                    RoundedCornerShape(topStart = 20.dp, bottomStart = 20.dp)
-                }
-                val drawerModifier = if (layout.isCompact) {
-                    Modifier
-                        .align(Alignment.BottomCenter)
-                        .fillMaxWidth()
-                        .fillMaxHeight(0.62f)
-                        .clip(drawerShape)
-                        .background(TvColors.BgElevated)
-                        .border(1.dp, TvColors.BorderStrong, drawerShape)
-                        .clickable(
-                            interactionSource = remember { MutableInteractionSource() },
-                            indication = null,
-                            onClick = {},
+        activeDrawer?.let { drawer ->
+            PlayerDrawerOverlay(
+                drawer = drawer,
+                streams = streams,
+                preferredQuality = preferredQuality,
+                playbackRate = playbackRate,
+                languages = languages,
+                availableLanguageCodes = currentMedia?.availableLanguages?.toSet(),
+                currentLangCode = currentLangCode,
+                playlist = playlist,
+                currentIndex = currentIndex,
+                imageLoader = imageLoader,
+                entryFocusRequester = drawerFocus,
+                onSelectQuality = { qualityLabel, stream ->
+                    onQualityChanged(qualityLabel)
+                    if (stream != null && stream.progressiveDownloadURL != activeStream?.progressiveDownloadURL) {
+                        activeStream = stream
+                        loadPlaylistItem(
+                            currentIndex,
+                            resumeTimeMs = if (isCasting) positionMs else exoPlayer.currentPosition,
+                            shouldPlay = if (isCasting) isPlaying else exoPlayer.isPlaying,
                         )
-                        .navigationBarsPadding()
-                        .padding(18.dp)
-                        .focusGroup()
-                } else {
-                    val widthMod = if (layout.isTv) {
-                        Modifier.width(420.dp)
+                        showToast("Качество: ${stream.label ?: qualityLabel}")
+                    }
+                    activeDrawer = null
+                },
+                onSelectSpeed = { spd ->
+                    playbackRate = spd
+                    if (isCasting) {
+                        castController?.setPlaybackRate(spd)
                     } else {
-                        Modifier
-                            .fillMaxWidth(0.58f)
-                            .widthIn(max = 420.dp)
+                        exoPlayer.setPlaybackSpeed(spd)
                     }
-                    Modifier
-                        .align(Alignment.CenterEnd)
-                        .then(widthMod)
-                        .fillMaxHeight()
-                        .clip(drawerShape)
-                        .background(TvColors.BgElevated)
-                        .border(1.dp, TvColors.BorderStrong, drawerShape)
-                        .clickable(
-                            interactionSource = remember { MutableInteractionSource() },
-                            indication = null,
-                            onClick = {},
+                    showToast("Скорость: ${spd.formatRate()}×")
+                    activeDrawer = null
+                },
+                onSelectLanguage = { lang ->
+                    if (lang.code != currentLangCode) {
+                        val pos = if (isCasting) positionMs else exoPlayer.currentPosition
+                        val wasPlaying = if (isCasting) isPlaying else exoPlayer.isPlaying
+                        activeDrawer = null
+                        showToast("Язык: ${lang.displayName()}")
+                        loadPlaylistItem(
+                            index = currentIndex,
+                            langOverride = lang.code,
+                            resumeTimeMs = pos,
+                            shouldPlay = wasPlaying,
                         )
-                        .padding(24.dp)
-                        .focusGroup()
-                }
-                Column(
-                    modifier = drawerModifier,
-                    verticalArrangement = Arrangement.spacedBy(14.dp),
+                    } else {
+                        activeDrawer = null
+                    }
+                },
+                onSelectTrack = { idx ->
+                    activeDrawer = null
+                    if (idx != currentIndex) {
+                        loadPlaylistItem(idx)
+                    }
+                },
+                onDismiss = { activeDrawer = null },
+            )
+        }
+    }
+}
+
+@OptIn(ExperimentalComposeUiApi::class)
+@Composable
+fun PlayerDrawerOverlay(
+    drawer: PlayerDrawer,
+    streams: List<MediaFile>,
+    preferredQuality: String,
+    playbackRate: Float,
+    languages: List<LanguageItem>,
+    availableLanguageCodes: Set<String>?,
+    currentLangCode: String,
+    playlist: List<MediaItem>,
+    currentIndex: Int,
+    imageLoader: ImageLoader,
+    onSelectQuality: (String, MediaFile?) -> Unit,
+    onSelectSpeed: (Float) -> Unit,
+    onSelectLanguage: (LanguageItem) -> Unit,
+    onSelectTrack: (Int) -> Unit,
+    onDismiss: () -> Unit,
+    entryFocusRequester: FocusRequester = remember(drawer) { FocusRequester() },
+) {
+    val layout = LocalAppLayout.current
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(Color(0x88000000))
+            .pointerInput(onDismiss) {
+                detectTapGestures { onDismiss() }
+            }
+            .onPreviewKeyEvent { evt ->
+                if (evt.type == KeyEventType.KeyDown &&
+                    (evt.key == Key.Back || evt.key == Key.Escape)
                 ) {
-                    val drawerTitle = when (activeDrawer!!) {
-                        PlayerDrawer.QUALITY -> "Качество видео"
-                        PlayerDrawer.SPEED -> "Скорость воспроизведения"
-                        PlayerDrawer.LANGUAGE -> "Язык этого видео"
-                        PlayerDrawer.PLAYLIST -> "Очередь (${playlist.size})"
-                    }
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Text(
-                            text = drawerTitle,
-                            color = TvColors.TextPrimary,
-                            fontSize = 19.sp,
-                            fontWeight = FontWeight.SemiBold,
-                        )
-                        TvPillButton(
-                            text = "✕",
-                            compact = true,
-                            onClick = { activeDrawer = null },
-                        )
-                    }
+                    onDismiss()
+                    true
+                } else {
+                    false
+                }
+            },
+    ) {
+        val drawerShape = if (layout.isCompact) {
+            RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp)
+        } else {
+            RoundedCornerShape(topStart = 20.dp, bottomStart = 20.dp)
+        }
+        val drawerModifier = if (layout.isCompact) {
+            Modifier
+                .align(Alignment.BottomCenter)
+                .fillMaxWidth()
+                .fillMaxHeight(0.62f)
+                .clip(drawerShape)
+                .background(TvColors.BgElevated)
+                .border(1.dp, TvColors.BorderStrong, drawerShape)
+                .pointerInput(Unit) {
+                    detectTapGestures { }
+                }
+                .navigationBarsPadding()
+                .padding(18.dp)
+                .focusGroup()
+        } else {
+            val widthMod = if (layout.isTv) {
+                Modifier.width(420.dp)
+            } else {
+                Modifier
+                    .fillMaxWidth(0.58f)
+                    .widthIn(max = 420.dp)
+            }
+            Modifier
+                .align(Alignment.CenterEnd)
+                .then(widthMod)
+                .fillMaxHeight()
+                .clip(drawerShape)
+                .background(TvColors.BgElevated)
+                .border(1.dp, TvColors.BorderStrong, drawerShape)
+                .pointerInput(Unit) {
+                    detectTapGestures { }
+                }
+                .padding(24.dp)
+                .focusGroup()
+        }
 
-                    when (activeDrawer!!) {
-                        PlayerDrawer.QUALITY -> {
-                            val topLabel = streams.firstOrNull()?.label ?: "HD"
-                            val hasSelectedStream = streams.any { (it.label ?: "${it.frameHeight ?: 0}p") == preferredQuality }
-                            val autoGetsFocus = preferredQuality == "auto" || !hasSelectedStream
-                            LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                item(key = "auto") {
-                                    val isSel = preferredQuality == "auto"
-                                    ModalSelectableRow(
-                                        title = "Автоматически",
-                                        subtitle = "Максимум ($topLabel)",
-                                        selected = isSel,
-                                        focusRequester = if (autoGetsFocus) drawerFocus else null,
-                                        onClick = {
-                                            onQualityChanged("auto")
-                                            val next = pickStreamByQuality(streams, "auto")
-                                            if (next != null && next.progressiveDownloadURL != activeStream?.progressiveDownloadURL) {
-                                                activeStream = next
-                                                loadPlaylistItem(
-                                                    currentIndex,
-                                                    resumeTimeMs = exoPlayer.currentPosition,
-                                                    shouldPlay = exoPlayer.isPlaying,
-                                                )
-                                                showToast("Качество: ${next.label}")
-                                            }
-                                            activeDrawer = null
+        key(drawer) {
+            val orderedLanguages = remember(drawer, languages, availableLanguageCodes, currentLangCode) {
+                val availCodes = availableLanguageCodes ?: setOf(currentLangCode)
+                val filtered = languages.filter { availCodes.contains(it.code) }
+                sortLanguagesWithPopular(filtered).all.ifEmpty {
+                    listOf(LanguageItem(code = currentLangCode, vernacular = currentLangCode))
+                }
+            }
+            val totalItems = when (drawer) {
+                PlayerDrawer.QUALITY -> 1 + streams.size
+                PlayerDrawer.SPEED -> PlayerLogic.SPEEDS.size
+                PlayerDrawer.LANGUAGE -> orderedLanguages.size
+                PlayerDrawer.PLAYLIST -> playlist.size
+            }
+            val initialSelectedIdx = when (drawer) {
+                PlayerDrawer.QUALITY -> {
+                    val idx = streams.indexOfFirst { (it.label ?: "${it.frameHeight ?: 0}p") == preferredQuality }
+                    if (preferredQuality == "auto" || idx < 0) 0 else 1 + idx
+                }
+                PlayerDrawer.SPEED -> PlayerLogic.SPEEDS.indexOfFirst { it == playbackRate }.coerceAtLeast(0)
+                PlayerDrawer.LANGUAGE -> orderedLanguages.indexOfFirst { it.code == currentLangCode }.coerceAtLeast(0)
+                PlayerDrawer.PLAYLIST -> if (playlist.isEmpty()) 0 else currentIndex.coerceIn(0, playlist.lastIndex)
+            }
+
+            val closeFocus = remember { FocusRequester() }
+            val listState = rememberLazyListState(initialFirstVisibleItemIndex = initialSelectedIdx)
+            var lastFocusedIndex by remember(totalItems, initialSelectedIdx) { mutableIntStateOf(initialSelectedIdx) }
+            val entryIndex by remember(totalItems) {
+                derivedStateOf {
+                    TvFocusLogic.resolveVerticalListEntryIndex(
+                        visibleIndices = listState.layoutInfo.visibleItemsInfo.map { it.index },
+                        totalItems = totalItems,
+                        lastFocusedIndex = lastFocusedIndex,
+                    )
+                }
+            }
+
+            LaunchedEffect(drawer, totalItems, layout.isTv) {
+                if (layout.isTv) {
+                    if (totalItems > 0) {
+                        lastFocusedIndex = initialSelectedIdx
+                        listState.scrollToItem(initialSelectedIdx)
+                        withFrameNanos { }
+                        withFrameNanos { }
+                        runCatching { entryFocusRequester.requestFocus() }
+                    } else {
+                        withFrameNanos { }
+                        runCatching { closeFocus.requestFocus() }
+                    }
+                }
+            }
+
+            Column(
+                modifier = drawerModifier,
+                verticalArrangement = Arrangement.spacedBy(14.dp),
+            ) {
+                val drawerTitle = when (drawer) {
+                    PlayerDrawer.QUALITY -> "Качество видео"
+                    PlayerDrawer.SPEED -> "Скорость воспроизведения"
+                    PlayerDrawer.LANGUAGE -> "Язык этого видео"
+                    PlayerDrawer.PLAYLIST -> "Очередь (${playlist.size})"
+                }
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        text = drawerTitle,
+                        color = TvColors.TextPrimary,
+                        fontSize = 19.sp,
+                        fontWeight = FontWeight.SemiBold,
+                    )
+                    TvPillButton(
+                        text = "✕",
+                        compact = true,
+                        focusRequester = closeFocus,
+                        modifier = Modifier
+                            .testTag("drawer_close")
+                            .linearFocusOrder(
+                                left = null,
+                                right = null,
+                                up = FocusRequester.Cancel,
+                                down = if (totalItems > 0) entryFocusRequester else FocusRequester.Cancel,
+                            ),
+                        onClick = onDismiss,
+                    )
+                }
+
+                when (drawer) {
+                    PlayerDrawer.QUALITY -> {
+                        val topLabel = streams.firstOrNull()?.label ?: "HD"
+                        LazyColumn(
+                            state = listState,
+                            verticalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            item(key = "auto") {
+                                val itemIdx = 0
+                                val isSel = preferredQuality == "auto"
+                                ModalSelectableRow(
+                                    title = "Автоматически",
+                                    subtitle = "Максимум ($topLabel)",
+                                    selected = isSel,
+                                    focusRequester = if (itemIdx == entryIndex) entryFocusRequester else null,
+                                    modifier = Modifier
+                                        .testTag("drawer_quality_0")
+                                        .onFocusChanged { if (it.isFocused) lastFocusedIndex = itemIdx }
+                                        .focusProperties {
+                                            left = FocusRequester.Cancel
+                                            right = FocusRequester.Cancel
+                                            up = closeFocus
+                                            if (totalItems == 1) down = FocusRequester.Cancel
                                         },
-                                    )
-                                }
-                                itemsIndexed(streams, key = { idx, s -> "${s.label}_$idx" }) { _, stream ->
-                                    val lbl = stream.label ?: "${stream.frameHeight ?: 0}p"
-                                    val isSel = preferredQuality == lbl
-                                    val sub = buildString {
-                                        if (stream.frameWidth != null && stream.frameHeight != null) {
-                                            append("${stream.frameWidth}×${stream.frameHeight}")
-                                        }
-                                        if (stream.bitRate != null) {
-                                            if (isNotEmpty()) append(" · ")
-                                            append("${stream.bitRate.toInt()} кбит/с")
-                                        }
+                                    onClick = { onSelectQuality("auto", pickStreamByQuality(streams, "auto")) },
+                                )
+                            }
+                            itemsIndexed(streams, key = { idx, s -> "${s.label}_$idx" }) { idx, stream ->
+                                val itemIdx = idx + 1
+                                val lbl = stream.label ?: "${stream.frameHeight ?: 0}p"
+                                val isSel = preferredQuality == lbl
+                                val sub = buildString {
+                                    if (stream.frameWidth != null && stream.frameHeight != null) {
+                                        append("${stream.frameWidth}×${stream.frameHeight}")
                                     }
-                                    ModalSelectableRow(
-                                        title = lbl,
-                                        subtitle = sub,
-                                        selected = isSel,
-                                        focusRequester = if (isSel) drawerFocus else null,
-                                        onClick = {
-                                            onQualityChanged(lbl)
-                                            if (stream.progressiveDownloadURL != activeStream?.progressiveDownloadURL) {
-                                                activeStream = stream
-                                                loadPlaylistItem(
-                                                    currentIndex,
-                                                    resumeTimeMs = exoPlayer.currentPosition,
-                                                    shouldPlay = exoPlayer.isPlaying,
-                                                )
-                                                showToast("Качество: $lbl")
-                                            }
-                                            activeDrawer = null
-                                        },
-                                    )
+                                    if (stream.bitRate != null) {
+                                        if (isNotEmpty()) append(" · ")
+                                        append("${stream.bitRate.toInt()} кбит/с")
+                                    }
                                 }
+                                ModalSelectableRow(
+                                    title = lbl,
+                                    subtitle = sub,
+                                    selected = isSel,
+                                    focusRequester = if (itemIdx == entryIndex) entryFocusRequester else null,
+                                    modifier = Modifier
+                                        .testTag("drawer_quality_$itemIdx")
+                                        .onFocusChanged { if (it.isFocused) lastFocusedIndex = itemIdx }
+                                        .focusProperties {
+                                            left = FocusRequester.Cancel
+                                            right = FocusRequester.Cancel
+                                            if (itemIdx == totalItems - 1) down = FocusRequester.Cancel
+                                        },
+                                    onClick = { onSelectQuality(lbl, stream) },
+                                )
                             }
                         }
+                    }
 
-                        PlayerDrawer.SPEED -> {
-                            val selectedSpeedIdx = PlayerLogic.SPEEDS.indexOfFirst { it == playbackRate }.coerceAtLeast(0)
-                            LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                itemsIndexed(PlayerLogic.SPEEDS) { idx, spd ->
-                                    val isSel = playbackRate == spd
-                                    ModalSelectableRow(
-                                        title = if (spd == 1.0f) "1× · Обычная" else "${spd.formatRate()}×",
-                                        subtitle = "",
-                                        selected = isSel,
-                                        focusRequester = if (idx == selectedSpeedIdx) drawerFocus else null,
-                                        onClick = {
-                                            playbackRate = spd
-                                            exoPlayer.setPlaybackSpeed(spd)
-                                            showToast("Скорость: ${spd.formatRate()}×")
-                                            activeDrawer = null
+                    PlayerDrawer.SPEED -> {
+                        LazyColumn(
+                            state = listState,
+                            verticalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            itemsIndexed(PlayerLogic.SPEEDS) { idx, spd ->
+                                val isSel = playbackRate == spd
+                                ModalSelectableRow(
+                                    title = if (spd == 1.0f) "1× · Обычная" else "${spd.formatRate()}×",
+                                    subtitle = "",
+                                    selected = isSel,
+                                    focusRequester = if (idx == entryIndex) entryFocusRequester else null,
+                                    modifier = Modifier
+                                        .testTag("drawer_speed_$idx")
+                                        .onFocusChanged { if (it.isFocused) lastFocusedIndex = idx }
+                                        .focusProperties {
+                                            left = FocusRequester.Cancel
+                                            right = FocusRequester.Cancel
+                                            if (idx == 0) up = closeFocus
+                                            if (idx == totalItems - 1) down = FocusRequester.Cancel
                                         },
-                                    )
-                                }
+                                    onClick = { onSelectSpeed(spd) },
+                                )
                             }
                         }
+                    }
 
-                        PlayerDrawer.LANGUAGE -> {
-                            val availCodes = currentMedia?.availableLanguages?.toSet() ?: setOf(currentLangCode)
-                            val filtered = languages.filter { availCodes.contains(it.code) }
-                            val ordered = sortLanguagesWithPopular(filtered).all.ifEmpty {
-                                listOf(LanguageItem(code = currentLangCode, vernacular = currentLangCode))
-                            }
-                            val selectedLangIdx = ordered.indexOfFirst { it.code == currentLangCode }.coerceAtLeast(0)
-                            LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                itemsIndexed(ordered, key = { _, l -> l.code }) { idx, lang ->
-                                    val isSel = lang.code == currentLangCode
-                                    ModalSelectableRow(
-                                        title = lang.displayName(),
-                                        subtitle = lang.subtitleName(),
-                                        selected = isSel,
-                                        focusRequester = if (idx == selectedLangIdx) drawerFocus else null,
-                                        onClick = {
-                                            if (lang.code != currentLangCode) {
-                                                val pos = exoPlayer.currentPosition
-                                                val wasPlaying = exoPlayer.isPlaying
-                                                activeDrawer = null
-                                                showToast("Язык: ${lang.displayName()}")
-                                                loadPlaylistItem(
-                                                    index = currentIndex,
-                                                    langOverride = lang.code,
-                                                    resumeTimeMs = pos,
-                                                    shouldPlay = wasPlaying,
-                                                )
-                                            } else {
-                                                activeDrawer = null
-                                            }
+                    PlayerDrawer.LANGUAGE -> {
+                        LazyColumn(
+                            state = listState,
+                            verticalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            itemsIndexed(orderedLanguages, key = { _, l -> l.code }) { idx, lang ->
+                                val isSel = lang.code == currentLangCode
+                                ModalSelectableRow(
+                                    title = lang.displayName(),
+                                    subtitle = lang.subtitleName(),
+                                    selected = isSel,
+                                    focusRequester = if (idx == entryIndex) entryFocusRequester else null,
+                                    modifier = Modifier
+                                        .testTag("drawer_lang_$idx")
+                                        .onFocusChanged { if (it.isFocused) lastFocusedIndex = idx }
+                                        .focusProperties {
+                                            left = FocusRequester.Cancel
+                                            right = FocusRequester.Cancel
+                                            if (idx == 0) up = closeFocus
+                                            if (idx == totalItems - 1) down = FocusRequester.Cancel
                                         },
-                                    )
-                                }
+                                    onClick = { onSelectLanguage(lang) },
+                                )
                             }
                         }
+                    }
 
-                        PlayerDrawer.PLAYLIST -> {
-                            val selectedTrackIdx = currentIndex.coerceIn(0, playlist.lastIndex)
-                            LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                itemsIndexed(playlist) { idx, item ->
-                                    val isCurrent = idx == currentIndex
-                                    val dur = item.durationFormattedHHMM?.takeIf { it.isNotBlank() }
-                                        ?: formatDuration(item.duration)
-                                    val thumb = getBestImage(item.images, preferHero = false)
-                                    PlaylistDrawerItem(
-                                        title = item.title ?: "Видео",
-                                        duration = dur,
-                                        thumbUrl = thumb,
-                                        imageLoader = imageLoader,
-                                        selected = isCurrent,
-                                        focusRequester = if (idx == selectedTrackIdx) drawerFocus else null,
-                                        onClick = {
-                                            activeDrawer = null
-                                            if (idx != currentIndex) {
-                                                loadPlaylistItem(idx)
-                                            }
+                    PlayerDrawer.PLAYLIST -> {
+                        LazyColumn(
+                            state = listState,
+                            verticalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            itemsIndexed(playlist) { idx, item ->
+                                val isCurrent = idx == currentIndex
+                                val dur = item.durationFormattedHHMM?.takeIf { it.isNotBlank() }
+                                    ?: formatDuration(item.duration)
+                                val thumb = getBestImage(item.images, preferHero = false)
+                                PlaylistDrawerItem(
+                                    title = item.title ?: "Видео",
+                                    duration = dur,
+                                    thumbUrl = thumb,
+                                    imageLoader = imageLoader,
+                                    selected = isCurrent,
+                                    focusRequester = if (idx == entryIndex) entryFocusRequester else null,
+                                    modifier = Modifier
+                                        .testTag("drawer_playlist_$idx")
+                                        .onFocusChanged { if (it.isFocused) lastFocusedIndex = idx }
+                                        .focusProperties {
+                                            left = FocusRequester.Cancel
+                                            right = FocusRequester.Cancel
+                                            if (idx == 0) up = closeFocus
+                                            if (idx == totalItems - 1) down = FocusRequester.Cancel
                                         },
-                                    )
-                                }
+                                    onClick = { onSelectTrack(idx) },
+                                )
                             }
                         }
                     }
@@ -1622,12 +1931,13 @@ private fun PlaylistDrawerItem(
     imageLoader: ImageLoader,
     selected: Boolean,
     onClick: () -> Unit,
+    modifier: Modifier = Modifier,
     focusRequester: FocusRequester? = null,
 ) {
     var isFocused by remember { mutableStateOf(false) }
     val shape = RoundedCornerShape(12.dp)
     Row(
-        modifier = Modifier
+        modifier = modifier
             .fillMaxWidth()
             .then(if (focusRequester != null) Modifier.focusRequester(focusRequester) else Modifier)
             .onFocusChanged { isFocused = it.isFocused }

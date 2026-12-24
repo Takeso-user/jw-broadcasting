@@ -218,6 +218,9 @@ fun ContainerCategoryContent(
     val firstNestedFocus = remember(cat.key, initialTarget) {
         if (initialTarget == CatalogInitialTarget.FIRST_NESTED_CATEGORY) firstContentFocus else FocusRequester()
     }
+    val lastNestedFocus = remember(cat.key, nestedRows.size, firstNestedFocus) {
+        if (nestedRows.size <= 1) firstNestedFocus else FocusRequester()
+    }
     val railHeaderRequesters = remember(cat.key, state.rails.size) {
         List(state.rails.size) { FocusRequester() }
     }
@@ -342,7 +345,11 @@ fun ContainerCategoryContent(
                     columns = cols,
                     horizontalPaddingDp = layout.horizontalPaddingDp,
                     itemSpacingDp = if (layout.isCompact) 12 else 16,
-                    firstCardFocusRequester = if (rowIndex == 0) firstNestedFocus else null,
+                    firstCardFocusRequester = when (rowIndex) {
+                        0 -> firstNestedFocus
+                        nestedRows.lastIndex -> lastNestedFocus
+                        else -> null
+                    },
                     upFocusRequester = upTarget,
                     downFocusRequester = downTarget,
                     cardTagOffset = rowIndex * cols,
@@ -355,7 +362,7 @@ fun ContainerCategoryContent(
             TrackFocusAttachment(tracker, "rail_$railIndex")
             val upTarget = when {
                 railIndex > 0 && tracker.isAttached("rail_${railIndex - 1}") -> railEntryRequesters[railIndex - 1]
-                railIndex == 0 && nestedRows.isNotEmpty() && tracker.isAttached("nested_${nestedRows.lastIndex}") -> firstNestedFocus
+                railIndex == 0 && nestedRows.isNotEmpty() && tracker.isAttached("nested_${nestedRows.lastIndex}") -> lastNestedFocus
                 railIndex == 0 && hasFeaturedHero && tracker.isAttached("cat_hero") -> heroPrimaryFocus
                 railIndex == 0 && hasHeaderActions && tracker.isAttached("cat_header") -> catHeaderFocus
                 else -> null
@@ -522,7 +529,13 @@ fun LeafCategoryContent(
                         },
                         enabled = !state.isLoadingMore,
                         onClick = onLoadMore,
-                        modifier = Modifier.testTag("leaf_load_more"),
+                        modifier = Modifier
+                            .testTag("leaf_load_more")
+                            .linearFocusOrder(
+                                left = null,
+                                right = null,
+                                down = FocusRequester.Cancel,
+                            ),
                     )
                 }
             }

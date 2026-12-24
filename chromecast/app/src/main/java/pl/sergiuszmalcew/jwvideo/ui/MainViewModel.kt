@@ -372,12 +372,10 @@ class MainViewModel(
                 }
                 .onFailure { err ->
                     if (token != loadToken) return@onFailure
+                    runCatching { android.util.Log.e("JWVideo", "loadHome failed", err) }
+                    val msg = formatNetworkError(err, "Не удалось подключиться к серверу JW Video")
                     _uiState.update {
-                        it.copy(
-                            content = ScreenContentState.Error(
-                                err.message ?: "Не удалось подключиться к серверу JW Video",
-                            ),
-                        )
+                        it.copy(content = ScreenContentState.Error(msg))
                     }
                 }
         }
@@ -416,14 +414,20 @@ class MainViewModel(
                 }
                 .onFailure { err ->
                     if (token != loadToken) return@onFailure
+                    runCatching { android.util.Log.e("JWVideo", "loadCategory(${entry.key}) failed", err) }
+                    val msg = formatNetworkError(err, "Не удалось загрузить категорию")
                     _uiState.update {
-                        it.copy(
-                            content = ScreenContentState.Error(
-                                err.message ?: "Не удалось загрузить категорию",
-                            ),
-                        )
+                        it.copy(content = ScreenContentState.Error(msg))
                     }
                 }
+        }
+    }
+
+    private fun formatNetworkError(err: Throwable, fallback: String): String {
+        return if (err is javax.net.ssl.SSLHandshakeException) {
+            "Ошибка SSL-сертификата. Проверьте дату и время на устройстве (${err.message ?: "SSLHandshakeException"})"
+        } else {
+            err.message ?: fallback
         }
     }
 

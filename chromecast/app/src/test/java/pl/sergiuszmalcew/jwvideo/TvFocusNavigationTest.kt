@@ -272,6 +272,59 @@ class TvFocusNavigationTest {
     }
 
     @Test
+    fun `vertical list entry index targets offscreen selected item before layout and clamps after scroll`() {
+        // Pre-layout empty visible list with selected track 22 of 71 -> immediately target 22
+        assertEquals(
+            22,
+            TvFocusLogic.resolveVerticalListEntryIndex(
+                visibleIndices = emptyList(),
+                totalItems = 71,
+                lastFocusedIndex = 22,
+            ),
+        )
+
+        // Out-of-bounds target clamps to last item
+        assertEquals(
+            9,
+            TvFocusLogic.resolveVerticalListEntryIndex(
+                visibleIndices = emptyList(),
+                totalItems = 10,
+                lastFocusedIndex = 99,
+            ),
+        )
+
+        // Selected item visible -> stays on exact selected item
+        assertEquals(
+            22,
+            TvFocusLogic.resolveVerticalListEntryIndex(
+                visibleIndices = listOf(20, 21, 22, 23, 24, 25, 26),
+                totalItems = 71,
+                lastFocusedIndex = 22,
+            ),
+        )
+
+        // Last focused item scrolled off-screen -> falls back to first visible composed item
+        assertEquals(
+            0,
+            TvFocusLogic.resolveVerticalListEntryIndex(
+                visibleIndices = listOf(0, 1, 2, 3, 4, 5, 6),
+                totalItems = 71,
+                lastFocusedIndex = 22,
+            ),
+        )
+
+        // Empty list -> -1
+        assertEquals(
+            -1,
+            TvFocusLogic.resolveVerticalListEntryIndex(
+                visibleIndices = emptyList(),
+                totalItems = 0,
+                lastFocusedIndex = 0,
+            ),
+        )
+    }
+
+    @Test
     fun `home screen reaches every TopBar, Hero, Latest, and Category node via D-Pad`() {
         val topIds = listOf("top_home", "top_latest", "top_categories", "top_quality", "top_language")
         val heroIds = listOf("hero_primary", "hero_secondary")

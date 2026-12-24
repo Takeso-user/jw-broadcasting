@@ -13,7 +13,18 @@
 
 #
 # Будущие релизы / Technical Debt (не экспортируется в Google Play):
-# - [tech-debt] Реализовать поддержку Google Cast (Chromecast) для трансляции видео из смартфонной/планшетной версии приложения на ТВ.
+# - (пока нет запланированных задач техдолга)
+
+## 1.2.0 (build 5) | 2026-12-24
+[ru]
+• Добавлена поддержка Google Cast (Chromecast) на смартфонах и планшетах Android: трансляция видео и субтитров WebVTT на ТВ прямо из плеера и верхней панели.
+• Исправлена навигация пультом (D-Pad) во всех списках на Android TV — в очереди видео (включая длинные плейлисты), выборе языка, качества и скорости.
+• Добавлены автоматические UI-тесты навигации для всех списков приложения.
+
+[en]
+• Added Google Cast (Chromecast) support on Android phones and tablets: cast videos and WebVTT subtitles to TV directly from the player and top bar.
+• Fixed D-Pad remote navigation across all Android TV lists — video queue (including long playlists), language picker, quality, and speed drawers.
+• Added automated Compose UI navigation tests covering every list in the app.
 
 ## 1.1.0 (build 4) | 2026-12-19
 [ru]
