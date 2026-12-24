@@ -280,10 +280,12 @@ def main() -> int:
         ru_targets = [
             notes_root / "ru-RU" / "default.txt",
             notes_root / "ru-RU" / "alpha.txt",
+            notes_root / "ru-RU" / "internal.txt",
         ]
         en_targets = [
             notes_root / "en-US" / "default.txt",
             notes_root / "en-US" / "alpha.txt",
+            notes_root / "en-US" / "internal.txt",
         ]
         for target in ru_targets:
             target.parent.mkdir(parents=True, exist_ok=True)

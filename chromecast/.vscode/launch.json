@@ -32,13 +32,13 @@
       "command": "${workspaceFolder}/scripts/capture_screenshots.sh"
     },
     {
-      "name": "🚀 Google Play: Upload New Version (Auto-Bump)",
+      "name": "🚀 Google Play: Upload New Version (alpha + internal, Auto-Bump)",
       "type": "node-terminal",
       "request": "launch",
       "command": "${workspaceFolder}/upload_GPConsole.sh"
     },
     {
-      "name": "🚀 Google Play: Upload Current Version (No Bump)",
+      "name": "🚀 Google Play: Upload Current Version (alpha + internal, No Bump)",
       "type": "node-terminal",
       "request": "launch",
       "command": "${workspaceFolder}/upload_GPConsole.sh --no-bump"

@@ -28,11 +28,11 @@
 ### Через shell-раннеры (`chromecast/`):
 ```bash
 ./scripts/run_tv_emulator.sh                       # Собрать debug APK и запустить на Google TV / Android TV эмуляторе
-./upload_GPConsole.sh                              # Автоинкремент patch + загрузка в alpha
+./upload_GPConsole.sh                              # Автоинкремент patch + загрузка в alpha и internal
 ./upload_GPConsole.sh --status                     # Проверка live-статуса в Google Play Console
-./upload_GPConsole.sh --track=internal             # Публикация в указанный трек
+./upload_GPConsole.sh --track=internal             # Публикация только в указанный трек (alpha / internal / beta / production)
 ./upload_GPConsole.sh --promote-to=beta            # Продвижение релиза из alpha в beta
-./upload_GPConsole.sh --no-bump                    # Публикация без инкремента версии
+./upload_GPConsole.sh --no-bump                    # Публикация без инкремента версии (alpha + internal)
 ./upload_GPConsole.sh --no-tag                     # Публикация без создания git-тега
 ./run_tests.sh --unit --open                       # Юнит-тесты Kotlin + проверки релиза + HTML-отчет
 ./scripts/build_apk.sh debug                       # Сборка debug APK -> dist/JWVideo-debug.apk

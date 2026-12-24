@@ -6,16 +6,16 @@
 # подписи, публикации в Google Play Console и копирования в dist/ управляется Gradle.
 #
 # Примеры использования:
-#   ./upload_GPConsole.sh                      # Автоинкремент patch и публикация в alpha
+#   ./upload_GPConsole.sh                      # Автоинкремент patch и публикация в alpha + internal
 #   ./upload_GPConsole.sh --status             # Проверить live-статус треков и релизов в Google Play
 #   ./upload_GPConsole.sh --listings           # Загрузить тексты и скриншоты из app/src/main/play/listings/
 #   ./upload_GPConsole.sh --bootstrap-play     # Скачать текущее описание и графику из Google Play Console
-#   ./upload_GPConsole.sh --bump=minor         # Автоинкремент minor и публикация в alpha
-#   ./upload_GPConsole.sh --bump=major         # Автоинкремент major и публикация в alpha
-#   ./upload_GPConsole.sh --track=internal     # Публикация в указанный трек (internal / alpha / beta / production)
+#   ./upload_GPConsole.sh --bump=minor         # Автоинкремент minor и публикация в alpha + internal
+#   ./upload_GPConsole.sh --bump=major         # Автоинкремент major и публикация в alpha + internal
+#   ./upload_GPConsole.sh --track=internal     # Публикация ТОЛЬКО в указанный трек (internal / alpha / beta / production)
 #   ./upload_GPConsole.sh --promote-to=beta    # Продвинуть текущий релиз из alpha в beta
 #   ./upload_GPConsole.sh --version=1.2.0      # Релиз с указанной версией
-#   ./upload_GPConsole.sh --no-bump            # Публикация текущей версии без инкремента version.properties
+#   ./upload_GPConsole.sh --no-bump            # Публикация текущей версии без инкремента version.properties (alpha + internal)
 #   ./upload_GPConsole.sh --no-tag             # Не создавать git-тег после публикации
 #
 # Либо напрямую через Gradle:
@@ -71,6 +71,7 @@ SELECTED_TRACK="alpha"
 HAS_EXPLICIT_TRACK=false
 PROMOTE_TO_TRACK=""
 IS_PLAY_METADATA_ONLY=false
+SYNC_INTERNAL_AFTER_ALPHA=false
 
 for arg in "$@"; do
     case "$arg" in
@@ -111,7 +112,7 @@ for arg in "$@"; do
             ;;
         -h|--help)
             echo "Usage: ./upload_GPConsole.sh [versionName] [--status] [--listings] [--bootstrap-play] [--track=TRACK] [--promote-to=TRACK] [--bump=patch|minor|major] [--no-bump] [--no-tag]"
-            echo "Default: auto-bump patch in version.properties, generate release notes, sign AAB, publish to Google Play track 'alpha'."
+            echo "Default: auto-bump patch in version.properties, generate release notes, sign AAB, publish to Google Play tracks 'alpha' + 'internal'."
             exit 0
             ;;
         *)
@@ -126,6 +127,7 @@ done
 
 if [ "$IS_PLAY_METADATA_ONLY" = false ] && [ "$HAS_EXPLICIT_TRACK" = false ] && [ -z "$PROMOTE_TO_TRACK" ]; then
     GRADLE_ARGS+=("-Ptrack=${SELECTED_TRACK}")
+    SYNC_INTERNAL_AFTER_ALPHA=true
 fi
 
 # 3. Загрузка секретов из macOS Keychain во временную директорию с автоочисткой
@@ -164,4 +166,9 @@ if [ ${#GRADLE_ARGS[@]} -gt 0 ]; then
     ./gradlew "$GRADLE_TASK" "${GRADLE_ARGS[@]}"
 else
     ./gradlew "$GRADLE_TASK"
+fi
+
+if [ "$SYNC_INTERNAL_AFTER_ALPHA" = true ]; then
+    echo "━━━ Дублирование релиза в трек internal (мгновенный доступ без проверки) ━━━"
+    ./gradlew promoteReleaseArtifact -Ptrack=alpha -PpromoteTrack=internal -PnoTag=true
 fi

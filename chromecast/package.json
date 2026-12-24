@@ -21,6 +21,8 @@
     "play:status": "bash ./upload_GPConsole.sh --status",
     "play:publish": "bash ./upload_GPConsole.sh",
     "play:publish:nobump": "bash ./upload_GPConsole.sh --no-bump",
+    "play:publish:internal": "bash ./upload_GPConsole.sh --track=internal",
+    "play:publish:alpha": "bash ./upload_GPConsole.sh --track=alpha",
     "play:listings": "bash ./upload_GPConsole.sh --listings",
     "play:bootstrap": "bash ./upload_GPConsole.sh --bootstrap-play",
     "version:print": "bash ./gradlew printVersion",

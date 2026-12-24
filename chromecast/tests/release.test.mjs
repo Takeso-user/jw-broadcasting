@@ -110,4 +110,13 @@ describe("Google Play Console (Android TV / Chromecast) release & packaging", ()
     assert.equal(/\.focusProperties\s*\{\s*canFocus\s*=\s*catalogInteractive/.test(mainActivity), false);
     assert.equal(/\.focusProperties\s*\{\s*canFocus\s*=\s*activeDrawer\s*==\s*null/.test(playerScreen), false);
   });
+
+  it("upload_GPConsole.sh publishes to both alpha and internal by default and generate_changelog writes internal.txt", () => {
+    const uploadScript = fs.readFileSync(path.join(ROOT_DIR, "upload_GPConsole.sh"), "utf8");
+    const changelogScript = fs.readFileSync(path.join(ROOT_DIR, "..", "scripts", "generate_changelog.py"), "utf8");
+
+    assert.ok(uploadScript.includes("SYNC_INTERNAL_AFTER_ALPHA=true"));
+    assert.ok(uploadScript.includes("./gradlew promoteReleaseArtifact -Ptrack=alpha -PpromoteTrack=internal -PnoTag=true"));
+    assert.ok(changelogScript.includes('"internal.txt"'));
+  });
 });

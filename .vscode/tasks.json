@@ -94,7 +94,7 @@
       }
     },
     {
-      "label": "🚀 Google Play: Deploy & Auto-Bump (alpha)",
+      "label": "🚀 Google Play: Deploy & Auto-Bump (alpha + internal)",
       "type": "shell",
       "command": "${workspaceFolder}/chromecast/upload_GPConsole.sh",
       "options": {
@@ -104,7 +104,7 @@
         "kind": "build",
         "isDefault": false
       },
-      "detail": "Полный релиз: автоинкремент patch-версии, генерация release notes из CHANGELOG.txt, сборка подписанного AAB, деплой в Google Play (alpha), git-тег и копирование в dist/",
+      "detail": "Полный релиз: автоинкремент patch-версии, генерация release notes из CHANGELOG.txt, сборка подписанного AAB, деплой в Google Play (alpha + internal), git-тег и копирование в dist/",
       "problemMatcher": [],
       "presentation": {
         "echo": true,
@@ -123,7 +123,7 @@
       "options": {
         "cwd": "${workspaceFolder}/chromecast"
       },
-      "detail": "Публикация текущей версии без изменения version.properties в Google Play (alpha)",
+      "detail": "Публикация текущей версии без изменения version.properties в Google Play (alpha + internal)",
       "problemMatcher": [],
       "presentation": {
         "echo": true,
