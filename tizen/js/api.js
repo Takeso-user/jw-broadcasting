@@ -62,7 +62,7 @@ export function clearApiCache() {
   responseCache.clear();
 }
 
-export async function fetchLanguages(langCode = "U") {
+export async function fetchLanguages(langCode = "E") {
   const data = await apiGet(`/languages/${encodeURIComponent(langCode)}/all?clientType=www`);
   const list = Array.isArray(data.languages) ? data.languages : [];
   return list;
@@ -99,7 +99,7 @@ export function allSettled(promises) {
   );
 }
 
-export async function fetchHomeData(langCode = "U") {
+export async function fetchHomeData(langCode = "E") {
   const enc = encodeURIComponent(langCode);
   const [featuredRes, latestRes, vodRes] = await allSettled([
     apiGet(`/categories/${enc}/FeaturedLibraryVideos?detailed=1&clientType=www`),
@@ -113,7 +113,7 @@ export async function fetchHomeData(langCode = "U") {
 
   if (!featuredCategory && !latestCategory && !vodCategory) {
     const reason = vodRes.reason || latestRes.reason || featuredRes.reason;
-    throw reason || new Error("Не удалось загрузить каталог");
+    throw reason || new Error("Failed to load catalog");
   }
 
   const featuredVideos = filterPlayableVideos((featuredCategory && featuredCategory.media) || []);

@@ -10,22 +10,20 @@ import {
   getBestImage,
   sortLanguagesWithPopular,
 } from "./api.js";
+import {
+  detectDefaultJwLangCode,
+  getFallbackLangName,
+  getQualityOptions,
+  t,
+} from "./i18n.js";
 import { TVNavigation } from "./navigation.js";
 import { StreamingPlayer } from "./player.js";
 
 const LANG_STORAGE_KEY = "jw_tv_lang";
 
-const QUALITY_OPTIONS = [
-  { value: "auto", label: "Авто", desc: "Максимальное доступное (обычно 720p)" },
-  { value: "720p", label: "720p HD", desc: "Высокое качество · 1280×720" },
-  { value: "480p", label: "480p", desc: "Среднее качество · 854×480" },
-  { value: "360p", label: "360p", desc: "Экономия трафика · 640×360" },
-  { value: "240p", label: "240p", desc: "Минимальный трафик · 426×240" },
-];
-
 class JWVideoTVApp {
   constructor() {
-    this.langCode = localStorage.getItem(LANG_STORAGE_KEY) || "U";
+    this.langCode = localStorage.getItem(LANG_STORAGE_KEY) || detectDefaultJwLangCode();
     this.languages = [];
     this.homeData = null;
 
@@ -37,6 +35,7 @@ class JWVideoTVApp {
     this.renderToken = 0;
 
     this.topbar = document.getElementById("topbar");
+    this.topNav = document.getElementById("top-nav");
     this.backBtn = document.getElementById("nav-back-btn");
     this.navHomeBtn = document.getElementById("nav-home-btn");
     this.navLatestBtn = document.getElementById("nav-latest-btn");
@@ -45,6 +44,7 @@ class JWVideoTVApp {
     this.navLangBtn = document.getElementById("nav-lang-btn");
     this.contentRoot = document.getElementById("app-content");
     this.offlineBanner = document.getElementById("offline-banner");
+    this.offlineBannerText = document.getElementById("offline-banner-text");
     this.modalOverlay = document.getElementById("modal-overlay");
     this.modalBox = document.getElementById("modal-box");
     this.modalTitle = document.getElementById("modal-title");
@@ -68,14 +68,40 @@ class JWVideoTVApp {
     });
   }
 
+  _t(key, params) {
+    return t(this.langCode, key, params);
+  }
+
+  _applyStaticLocale() {
+    if (document.documentElement) {
+      document.documentElement.lang = this._t("htmlLang");
+    }
+    this.backBtn.setAttribute("aria-label", this._t("navBack"));
+    if (this.topNav) this.topNav.setAttribute("aria-label", this._t("navSections"));
+    this.navHomeBtn.textContent = this._t("navHome");
+    this.navLatestBtn.textContent = this._t("navLatest");
+    this.navCategoriesBtn.textContent = this._t("navCategories");
+    this.navQualityBtn.setAttribute("aria-label", this._t("navQualityAria"));
+    this.navLangBtn.setAttribute("aria-label", this._t("navLangAria"));
+    if (this.offlineBannerText) {
+      this.offlineBannerText.textContent = this._t("offlineBanner");
+    }
+    this.modalCloseBtn.setAttribute("aria-label", this._t("modalCloseAria"));
+    this.modalSearchInput.placeholder = this._t("modalLangSearchPlaceholder");
+    this.playerRoot.setAttribute("aria-label", this._t("playerAria"));
+    this._updateQualityButton();
+    this._updateLangButton();
+    this.player.applyLocale();
+  }
+
   async init() {
     this.nav.init();
     this._bindTopbar();
     this._bindModal();
     this._bindNetworkEvents();
-    this._updateQualityButton();
+    this._applyStaticLocale();
 
-    this._renderLoading("Подключение к JW Video…");
+    this._renderLoading(this._t("connectingApp"));
 
     // Load languages in parallel with home catalog
     const langsPromise = fetchLanguages(this.langCode)
@@ -95,7 +121,7 @@ class JWVideoTVApp {
     this.backBtn.addEventListener("click", () => this.handleBack());
     this.navHomeBtn.addEventListener("click", () => this.navigateToHome({ replace: true }));
     this.navLatestBtn.addEventListener("click", () => {
-      this.navigateToCategory("LatestVideos", "Новые видео");
+      this.navigateToCategory("LatestVideos", this._t("navLatest"));
     });
     this.navCategoriesBtn.addEventListener("click", () => {
       const current = this.viewStack[this.viewStack.length - 1];
@@ -148,7 +174,7 @@ class JWVideoTVApp {
 
   _getCurrentLanguageName() {
     const found = this.languages.find((l) => l.code === this.langCode);
-    const raw = found ? found.vernacular || found.name || this.langCode : this.langCode === "U" ? "Русский" : this.langCode;
+    const raw = found ? found.vernacular || found.name || this.langCode : getFallbackLangName(this.langCode);
     return raw ? raw.charAt(0).toUpperCase() + raw.slice(1) : raw;
   }
 
@@ -159,7 +185,8 @@ class JWVideoTVApp {
 
   _updateQualityButton() {
     const pref = localStorage.getItem(QUALITY_STORAGE_KEY) || "auto";
-    const opt = QUALITY_OPTIONS.find((o) => o.value === pref) || QUALITY_OPTIONS[0];
+    const options = getQualityOptions(this.langCode);
+    const opt = options.find((o) => o.value === pref) || options[0];
     this.navQualityBtn.querySelector(".btn-text").textContent = opt.label;
   }
 
@@ -183,7 +210,7 @@ class JWVideoTVApp {
 
   async navigateToHome({ replace = false } = {}) {
     if (!replace) this._saveCurrentViewFocus();
-    const view = { type: "home", title: "Главная", scrollTop: 0, focusId: null };
+    const view = { type: "home", title: this._t("navHome"), scrollTop: 0, focusId: null };
     if (replace) {
       this.viewStack = [view];
     } else {
@@ -198,7 +225,7 @@ class JWVideoTVApp {
     const prev = this.viewStack[this.viewStack.length - 1];
     const breadcrumb = prev && prev.breadcrumb
       ? [...prev.breadcrumb, { key: prev.key, title: prev.title }]
-      : [{ key: null, title: "Главная" }];
+      : [{ key: null, title: this._t("navHome") }];
 
     const view = {
       type: "category",
@@ -245,14 +272,14 @@ class JWVideoTVApp {
   openExitModal() {
     this.lastFocusBeforeModal = this.nav.currentFocused || document.activeElement;
     this.activeModal = "exit";
-    this.modalTitle.textContent = "Выйти из JW Video?";
+    this.modalTitle.textContent = this._t("exitTitle");
     this.modalSearchWrap.hidden = true;
     this.modalList.innerHTML = `
       <div class="modal-confirm-body">
-        <p class="modal-confirm-text">Вы действительно хотите закрыть приложение?</p>
+        <p class="modal-confirm-text">${this._escape(this._t("exitConfirmText"))}</p>
         <div class="modal-confirm-actions" data-row>
-          <button type="button" class="pill-btn" id="exit-cancel-btn" data-focusable>Остаться</button>
-          <button type="button" class="pill-btn primary" id="exit-confirm-btn" data-focusable>Выйти</button>
+          <button type="button" class="pill-btn" id="exit-cancel-btn" data-focusable>${this._escape(this._t("stay"))}</button>
+          <button type="button" class="pill-btn primary" id="exit-confirm-btn" data-focusable>${this._escape(this._t("exit"))}</button>
         </div>
       </div>
     `;
@@ -277,11 +304,12 @@ class JWVideoTVApp {
     this.nav.focus(cancelBtn, { scroll: false });
   }
 
-  _renderLoading(message = "Загрузка…") {
+  _renderLoading(message = null) {
+    const label = message || this._t("loadingGeneric");
     this.contentRoot.innerHTML = `
       <div class="state-screen">
         <div class="spinner-ring"></div>
-        <p class="state-text">${this._escape(message)}</p>
+        <p class="state-text">${this._escape(label)}</p>
       </div>
     `;
   }
@@ -289,9 +317,9 @@ class JWVideoTVApp {
   _renderError(message, onRetry) {
     this.contentRoot.innerHTML = `
       <div class="state-screen">
-        <p class="state-title">Ошибка загрузки</p>
+        <p class="state-title">${this._escape(this._t("errorTitle"))}</p>
         <p class="state-text">${this._escape(message)}</p>
-        <button type="button" class="pill-btn primary" id="retry-view-btn" data-focusable>Повторить</button>
+        <button type="button" class="pill-btn primary" id="retry-view-btn" data-focusable>${this._escape(this._t("retry"))}</button>
       </div>
     `;
     const btn = this.contentRoot.querySelector("#retry-view-btn");
@@ -301,7 +329,7 @@ class JWVideoTVApp {
 
   async _renderHome(view, { restore = false } = {}) {
     const token = ++this.renderToken;
-    this._renderLoading("Загрузка каталога видео…");
+    this._renderLoading(this._t("loadingCatalog"));
 
     try {
       const data = await fetchHomeData(this.langCode);
@@ -312,17 +340,17 @@ class JWVideoTVApp {
 
       // 1. Hero Spotlight (FeaturedLibraryVideos)
       const featured = data.featuredVideos[0] || data.latestVideos[0];
-      const featuredTitle = (data.featuredCategory && data.featuredCategory.name) || "ИЗБРАННОЕ";
-      const latestTitle = (data.latestCategory && data.latestCategory.name) || "Новые видео";
+      const featuredTitle = (data.featuredCategory && data.featuredCategory.name) || this._t("featuredEyebrow");
+      const latestTitle = (data.latestCategory && data.latestCategory.name) || this._t("navLatest");
       if (featured) {
         const watchAllQueue = this._dedupeMedia([...data.featuredVideos, ...data.latestVideos]);
         const hero = this._buildHeroSection({
           eyebrow: featuredTitle,
           media: featured,
-          primaryLabel: "▶  Смотреть",
+          primaryLabel: this._t("heroWatch"),
           onPrimary: () => this.openPlayer(watchAllQueue, 0, featuredTitle),
-          secondaryLabel: "▶  Начать просмотр",
-          onSecondary: () => this.openPlayer(this._shuffle(watchAllQueue), 0, "Непрерывный просмотр"),
+          secondaryLabel: this._t("heroWatchNow"),
+          onSecondary: () => this.openPlayer(this._shuffle(watchAllQueue), 0, this._t("continuousPlay")),
         });
         frag.appendChild(hero);
       }
@@ -336,7 +364,8 @@ class JWVideoTVApp {
           videos: data.latestVideos.slice(0, 18),
           onPlayVideo: (idx) => this.openPlayer(data.latestVideos, idx, latestTitle),
           onPlayAll: () => this.openPlayer(data.latestVideos, 0, latestTitle),
-          onShuffle: () => this.openPlayer(this._shuffle(data.latestVideos), 0, `${latestTitle} · Случайно`),
+          onShuffle: () =>
+            this.openPlayer(this._shuffle(data.latestVideos), 0, `${latestTitle} · ${this._t("shuffleSuffix")}`),
           onSeeAll: () => this.navigateToCategory("LatestVideos", latestTitle),
         });
         frag.appendChild(latestRail);
@@ -350,7 +379,7 @@ class JWVideoTVApp {
         catSection.innerHTML = `
           <div class="section-header">
             <div class="section-title-wrap">
-              <h2 class="section-title">Категории видео</h2>
+              <h2 class="section-title">${this._escape(this._t("videoCategories"))}</h2>
               <span class="section-count">${data.categories.length}</span>
             </div>
           </div>
@@ -368,7 +397,7 @@ class JWVideoTVApp {
       this._restoreOrFocus(view, restore);
     } catch (err) {
       if (token !== this.renderToken) return;
-      this._renderError(err.message || "Не удалось подключиться к серверу JW Video", () => {
+      this._renderError(err.message || this._t("errorConnect"), () => {
         clearApiCache();
         this._renderHome(view);
       });
@@ -377,7 +406,7 @@ class JWVideoTVApp {
 
   async _renderCategory(view, { restore = false } = {}) {
     const token = ++this.renderToken;
-    this._renderLoading(`Загрузка: ${view.title}…`);
+    this._renderLoading(this._t("loadingCategory", { title: view.title }));
 
     try {
       // First fetch category structure (if container, mediaLimit=0 keeps initial load fast;
@@ -386,7 +415,7 @@ class JWVideoTVApp {
       if (token !== this.renderToken) return;
 
       const cat = res.category;
-      if (!cat) throw new Error("Категория не найдена");
+      if (!cat) throw new Error(this._t("errorCategoryNotFound"));
       view.title = cat.name || view.title;
 
       const isContainer = cat.type === "container" && Array.isArray(cat.subcategories) && cat.subcategories.length > 0;
@@ -398,7 +427,7 @@ class JWVideoTVApp {
       }
     } catch (err) {
       if (token !== this.renderToken) return;
-      this._renderError(err.message || "Не удалось загрузить категорию", () => {
+      this._renderError(err.message || this._t("errorLoadCategory"), () => {
         this._renderCategory(view);
       });
     }
@@ -443,7 +472,7 @@ class JWVideoTVApp {
       subSection.innerHTML = `
         <div class="section-header">
           <div class="section-title-wrap">
-            <h2 class="section-title">Разделы</h2>
+            <h2 class="section-title">${this._escape(this._t("sections"))}</h2>
             <span class="section-count">${nestedContainers.length}</span>
           </div>
         </div>
@@ -492,12 +521,12 @@ class JWVideoTVApp {
 
       if (isFeaturedSub && featuredSlot.childElementCount === 0) {
         const hero = this._buildHeroSection({
-          eyebrow: subCat.name || "ИЗБРАННОЕ",
+          eyebrow: subCat.name || this._t("featuredEyebrow"),
           media: videos[0],
           compact: true,
-          primaryLabel: "▶  Смотреть",
+          primaryLabel: this._t("heroWatch"),
           onPrimary: () => this.openPlayer(videos, 0, subCat.name || cat.name),
-          secondaryLabel: videos.length > 1 ? `Все избранные (${videos.length})` : null,
+          secondaryLabel: videos.length > 1 ? this._t("allFeatured", { count: videos.length }) : null,
           onSecondary: videos.length > 1 ? () => this.navigateToCategory(subCat.key, subCat.name) : null,
         });
         featuredSlot.appendChild(hero);
@@ -510,7 +539,8 @@ class JWVideoTVApp {
           videos: videos.slice(0, 20),
           onPlayVideo: (idx) => this.openPlayer(videos, idx, subCat.name),
           onPlayAll: () => this.openPlayer(videos, 0, subCat.name),
-          onShuffle: () => this.openPlayer(this._shuffle(videos), 0, `${subCat.name} · Случайно`),
+          onShuffle: () =>
+            this.openPlayer(this._shuffle(videos), 0, `${subCat.name} · ${this._t("shuffleSuffix")}`),
           onSeeAll: () => this.navigateToCategory(subCat.key, subCat.name),
         });
         railsContainer.appendChild(rail);
@@ -522,19 +552,19 @@ class JWVideoTVApp {
     if (combinedQueue.length) {
       const actionsWrap = header.querySelector("#container-actions");
       actionsWrap.appendChild(
-        this._makePillBtn("▶  Воспроизвести все", true, () =>
+        this._makePillBtn(this._t("playAll"), true, () =>
           this.openPlayer(combinedQueue, 0, cat.name)
         )
       );
       actionsWrap.appendChild(
-        this._makePillBtn("🔀  Перемешать", false, () =>
-          this.openPlayer(this._shuffle(combinedQueue), 0, `${cat.name} · Случайно`)
+        this._makePillBtn(this._t("shuffle"), false, () =>
+          this.openPlayer(this._shuffle(combinedQueue), 0, `${cat.name} · ${this._t("shuffleSuffix")}`)
         )
       );
     }
 
     if (!nestedContainers.length && !loadedSubResults.length) {
-      railsContainer.innerHTML = `<div class="empty-msg">В этой категории пока нет видео на выбранном языке.</div>`;
+      railsContainer.innerHTML = `<div class="empty-msg">${this._escape(this._t("emptyCategory"))}</div>`;
     }
 
     this._restoreOrFocus(view, restore);
@@ -567,11 +597,11 @@ class JWVideoTVApp {
     const actionsWrap = header.querySelector("#leaf-actions");
     if (videos.length) {
       actionsWrap.appendChild(
-        this._makePillBtn("▶  Воспроизвести все", true, () => this.openPlayer(videos, 0, cat.name))
+        this._makePillBtn(this._t("playAll"), true, () => this.openPlayer(videos, 0, cat.name))
       );
       actionsWrap.appendChild(
-        this._makePillBtn("🔀  В случайном порядке", false, () =>
-          this.openPlayer(this._shuffle(videos), 0, `${cat.name} · Случайно`)
+        this._makePillBtn(this._t("shuffle"), false, () =>
+          this.openPlayer(this._shuffle(videos), 0, `${cat.name} · ${this._t("shuffleSuffix")}`)
         )
       );
     }
@@ -599,7 +629,7 @@ class JWVideoTVApp {
     if (videos.length) {
       appendCards(videos, 0);
     } else {
-      gridSection.innerHTML = `<div class="empty-msg">Нет доступных видео на выбранном языке.</div>`;
+      gridSection.innerHTML = `<div class="empty-msg">${this._escape(this._t("emptyLeaf"))}</div>`;
     }
 
     // Load more support if paginated
@@ -608,11 +638,11 @@ class JWVideoTVApp {
       moreWrap.className = "load-more-wrap";
       moreWrap.dataset.navSection = "";
       const moreBtn = this._makePillBtn(
-        `Загрузить ещё (${videos.length} из ${pagination.totalCount})`,
+        this._t("loadMore", { loaded: videos.length, total: pagination.totalCount }),
         false,
         async () => {
           moreBtn.disabled = true;
-          moreBtn.textContent = "Загрузка…";
+          moreBtn.textContent = this._t("loadingGeneric");
           try {
             const nextRes = await fetchCategory(this.langCode, view.key, {
               detailed: 1,
@@ -628,11 +658,11 @@ class JWVideoTVApp {
               moreWrap.remove();
             } else {
               moreBtn.disabled = false;
-              moreBtn.textContent = `Загрузить ещё (${videos.length} из ${nextTotal})`;
+              moreBtn.textContent = this._t("loadMore", { loaded: videos.length, total: nextTotal });
             }
           } catch (e) {
             moreBtn.disabled = false;
-            moreBtn.textContent = "Повторить загрузку";
+            moreBtn.textContent = this._t("retryLoad");
           }
         }
       );
@@ -663,9 +693,9 @@ class JWVideoTVApp {
         <span class="hero-eyebrow">${this._escape(eyebrow)}</span>
         <h1 class="hero-title">${this._escape(media.title || "")}</h1>
         <div class="hero-meta">
-          <span class="hero-chip">Стриминг HD</span>
+          <span class="hero-chip">${this._escape(this._t("streamingHd"))}</span>
           ${dur ? `<span class="hero-chip">${this._escape(dur)}</span>` : ""}
-          ${media.availableLanguages && media.availableLanguages.length ? `<span class="hero-chip">${media.availableLanguages.length} яз.</span>` : ""}
+          ${media.availableLanguages && media.availableLanguages.length ? `<span class="hero-chip">${this._escape(this._t("langsCount", { count: media.availableLanguages.length }))}</span>` : ""}
         </div>
         <div class="hero-actions" data-row></div>
       </div>
@@ -703,17 +733,17 @@ class JWVideoTVApp {
 
     const actions = section.querySelector(".section-actions");
     if (onPlayAll) {
-      const b = this._makeMiniBtn("▶ Все", onPlayAll);
+      const b = this._makeMiniBtn(this._t("railPlayAll"), onPlayAll);
       b.dataset.focusId = `${id}-playall`;
       actions.appendChild(b);
     }
     if (onShuffle) {
-      const b = this._makeMiniBtn("🔀 Случайно", onShuffle);
+      const b = this._makeMiniBtn(this._t("railShuffle"), onShuffle);
       b.dataset.focusId = `${id}-shuffle`;
       actions.appendChild(b);
     }
     if (onSeeAll) {
-      const b = this._makeMiniBtn("Смотреть все →", onSeeAll);
+      const b = this._makeMiniBtn(this._t("railSeeAll"), onSeeAll);
       b.dataset.focusId = `${id}-seeall`;
       actions.appendChild(b);
     }
@@ -736,8 +766,8 @@ class JWVideoTVApp {
       seeAllCard.dataset.focusId = `${id}-seeall-card`;
       seeAllCard.innerHTML = `
         <span class="see-all-arrow">→</span>
-        <span class="see-all-label">Смотреть все</span>
-        <span class="see-all-sub">${count} видео</span>
+        <span class="see-all-label">${this._escape(this._t("seeAllLabel"))}</span>
+        <span class="see-all-sub">${this._escape(this._t("videosCount", { count }))}</span>
       `;
       seeAllCard.addEventListener("click", onSeeAll);
       rail.appendChild(seeAllCard);
@@ -755,14 +785,15 @@ class JWVideoTVApp {
 
     const thumb = getBestImage(media.images, false);
     const dur = media.durationFormattedHHMM || formatDuration(media.duration);
+    const fallbackTitle = this._t("videoFallback");
 
     card.innerHTML = `
       <div class="card-thumb">
-        ${thumb ? `<img src="${thumb}" alt="" loading="lazy" decoding="async">` : `<div class="card-fallback">${this._escape(media.title || "Видео")}</div>`}
+        ${thumb ? `<img src="${thumb}" alt="" loading="lazy" decoding="async">` : `<div class="card-fallback">${this._escape(media.title || fallbackTitle)}</div>`}
         ${dur ? `<span class="card-duration">${this._escape(dur)}</span>` : ""}
       </div>
       <div class="card-body">
-        <p class="card-title">${this._escape(media.title || "Видео")}</p>
+        <p class="card-title">${this._escape(media.title || fallbackTitle)}</p>
       </div>
     `;
     card.addEventListener("click", onClick);
@@ -854,12 +885,12 @@ class JWVideoTVApp {
   openQualityModal() {
     this.lastFocusBeforeModal = this.nav.currentFocused || document.activeElement;
     this.activeModal = "quality";
-    this.modalTitle.textContent = "Качество стриминга по умолчанию";
+    this.modalTitle.textContent = this._t("defaultQualityTitle");
     this.modalSearchWrap.hidden = true;
     this.modalList.innerHTML = "";
 
     const currentPref = localStorage.getItem(QUALITY_STORAGE_KEY) || "auto";
-    QUALITY_OPTIONS.forEach((opt) => {
+    getQualityOptions(this.langCode).forEach((opt) => {
       const btn = document.createElement("button");
       btn.type = "button";
       btn.className = `modal-item${currentPref === opt.value ? " is-selected" : ""}`;
@@ -887,10 +918,10 @@ class JWVideoTVApp {
   async openLanguageModal() {
     this.lastFocusBeforeModal = this.nav.currentFocused || document.activeElement;
     this.activeModal = "language";
-    this.modalTitle.textContent = "Выбор языка";
+    this.modalTitle.textContent = this._t("selectLanguageTitle");
     this.modalSearchWrap.hidden = false;
     this.modalSearchInput.value = "";
-    this.modalList.innerHTML = `<div class="modal-loading">Загрузка языков…</div>`;
+    this.modalList.innerHTML = `<div class="modal-loading">${this._escape(this._t("loadingLanguages"))}</div>`;
 
     this.modalOverlay.hidden = false;
     this.nav.setScope(this.modalBox);
@@ -900,9 +931,10 @@ class JWVideoTVApp {
         this.languages = await fetchLanguages(this.langCode);
       } catch {
         this.languages = [
+          { code: "E", vernacular: "English", name: "English", locale: "en" },
           { code: "U", vernacular: "Русский", name: "Russian", locale: "ru" },
           { code: "K", vernacular: "Українська", name: "Ukrainian", locale: "uk" },
-          { code: "E", vernacular: "English", name: "English", locale: "en" },
+          { code: "P", vernacular: "Polski", name: "Polish", locale: "pl" },
         ];
       }
     }
@@ -931,7 +963,7 @@ class JWVideoTVApp {
     this.modalList.innerHTML = "";
 
     if (!slice.length) {
-      this.modalList.innerHTML = `<div class="modal-loading">Языки не найдены</div>`;
+      this.modalList.innerHTML = `<div class="modal-loading">${this._escape(this._t("noLanguagesFound"))}</div>`;
       return;
     }
 
@@ -949,7 +981,7 @@ class JWVideoTVApp {
         const changed = lang.code !== this.langCode;
         this.langCode = lang.code;
         localStorage.setItem(LANG_STORAGE_KEY, lang.code);
-        this._updateLangButton();
+        this._applyStaticLocale();
         this.closeModal();
         if (changed) {
           clearApiCache();
