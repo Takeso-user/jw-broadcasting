@@ -139,7 +139,7 @@ export function readJpegDimensions(filePath) {
 }
 
 export function bundleForTizenTv(rootDir, stageDir) {
-  const order = ["api.js", "navigation.js", "player.js", "app.js"];
+  const order = ["i18n.js", "api.js", "navigation.js", "player.js", "app.js"];
   const parts = [];
 
   for (const file of order) {

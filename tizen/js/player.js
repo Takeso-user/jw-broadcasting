@@ -8,6 +8,7 @@ import {
   pickStreamByQuality,
   sortLanguagesWithPopular,
 } from "./api.js";
+import { t } from "./i18n.js";
 
 const SPEEDS = [0.75, 1, 1.25, 1.5, 2];
 const SUBTITLES_STORAGE_KEY = "jw_tv_subtitles";
@@ -23,7 +24,7 @@ export class StreamingPlayer {
     this.playlist = [];
     this.currentIndex = 0;
     this.currentMedia = null;
-    this.currentLangCode = "U";
+    this.currentLangCode = (typeof getAppLangCode === "function" && getAppLangCode()) || "E";
     this.streams = [];
     this.activeStream = null;
     this.preferredQuality = localStorage.getItem(QUALITY_STORAGE_KEY) || "auto";
@@ -42,6 +43,60 @@ export class StreamingPlayer {
     this._bindVideoEvents();
   }
 
+  _uiLang() {
+    return (typeof this.getAppLangCode === "function" && this.getAppLangCode()) || this.currentLangCode || "E";
+  }
+
+  _t(key, params) {
+    return t(this._uiLang(), key, params);
+  }
+
+  applyLocale() {
+    const q = (sel) => (this.root && typeof this.root.querySelector === "function" ? this.root.querySelector(sel) : null);
+    const setText = (sel, val) => {
+      const el = q(sel);
+      if (el) el.textContent = val;
+    };
+    const setAttr = (sel, attr, val) => {
+      const el = q(sel);
+      if (el && typeof el.setAttribute === "function") el.setAttribute(attr, val);
+    };
+
+    setAttr("#hud-back-btn", "aria-label", this._t("navBack"));
+    setText("#hud-back-label", this._t("navBack"));
+    setText("#player-retry-btn", this._t("retry"));
+    setText("#player-exit-err-btn", this._t("navBack"));
+    setAttr("#timeline-bar", "aria-label", this._t("playerSeekAria"));
+
+    setAttr("#btn-prev", "title", this._t("playerPrevTitle"));
+    setText("#prev-label", this._t("playerPrev"));
+    setAttr("#btn-rewind", "title", this._t("playerRewindTitle"));
+    setText("#rewind-label", this._t("playerRewind"));
+    setAttr("#btn-play-pause", "title", this._t("playerPlayPauseTitle"));
+    setAttr("#btn-forward", "title", this._t("playerForwardTitle"));
+    setText("#forward-label", this._t("playerForward"));
+    setAttr("#btn-next", "title", this._t("playerNextTitle"));
+    setText("#next-label", this._t("playerNext"));
+
+    setAttr("#btn-mute", "title", this._t("playerMuteTitle"));
+    setAttr("#btn-subtitles", "title", this._t("playerSubtitlesTitle"));
+    setAttr("#btn-speed", "title", this._t("playerSpeedTitle"));
+    setText("#speed-label", this._t("playerSpeed"));
+    setAttr("#btn-quality", "title", this._t("playerQualityTitle"));
+    setAttr("#btn-video-lang", "title", this._t("playerLangTitle"));
+    setText("#video-lang-label", this._t("playerLang"));
+    setAttr("#btn-playlist", "title", this._t("playerQueueTitle"));
+
+    this._updateMuteUI();
+    this._updateQualityUI();
+    if (this.playlistLabel) {
+      this.playlistLabel.textContent =
+        this.playlist.length > 1
+          ? this._t("playerQueueCount", { count: this.playlist.length })
+          : this._t("playerQueue");
+    }
+  }
+
   _buildDOM() {
     this.root.innerHTML = `
       <div class="player-stage" id="player-stage">
@@ -49,14 +104,14 @@ export class StreamingPlayer {
 
         <div id="player-spinner" class="player-spinner" hidden>
           <div class="spinner-ring"></div>
-          <span id="player-spinner-text">Подключение к потоку…</span>
+          <span id="player-spinner-text">${this._t("playerConnecting")}</span>
         </div>
 
         <div id="player-error" class="player-error" hidden>
-          <p id="player-error-msg">Не удалось воспроизвести видеопоток</p>
+          <p id="player-error-msg">${this._t("playerErrorDefault")}</p>
           <div class="player-error-actions">
-            <button type="button" class="pill-btn primary" id="player-retry-btn" data-focusable>Повторить</button>
-            <button type="button" class="pill-btn" id="player-exit-err-btn" data-focusable>Назад</button>
+            <button type="button" class="pill-btn primary" id="player-retry-btn" data-focusable>${this._t("retry")}</button>
+            <button type="button" class="pill-btn" id="player-exit-err-btn" data-focusable>${this._t("navBack")}</button>
           </div>
         </div>
 
@@ -64,16 +119,16 @@ export class StreamingPlayer {
 
         <div id="player-hud" class="player-hud">
           <div class="hud-top" data-row data-nav-section>
-            <button type="button" class="hud-back-btn" id="hud-back-btn" data-focusable aria-label="Назад">
+            <button type="button" class="hud-back-btn" id="hud-back-btn" data-focusable aria-label="${this._t("navBack")}">
               <span class="icon">←</span>
-              <span>Назад</span>
+              <span id="hud-back-label">${this._t("navBack")}</span>
             </button>
             <div class="hud-title-group">
               <p class="hud-meta" id="hud-meta"></p>
               <h2 class="hud-title" id="hud-title"></h2>
             </div>
             <div class="hud-badges">
-              <span class="hud-badge" id="hud-lang-badge">Русский</span>
+              <span class="hud-badge" id="hud-lang-badge">English</span>
               <span class="hud-badge accent" id="hud-quality-badge">HD</span>
               <span class="hud-badge" id="hud-cc-badge" hidden>CC</span>
             </div>
@@ -88,7 +143,7 @@ export class StreamingPlayer {
                 role="slider"
                 tabindex="0"
                 data-focusable
-                aria-label="Полоса перемотки"
+                aria-label="${this._t("playerSeekAria")}"
                 aria-valuemin="0"
                 aria-valuemax="100"
                 aria-valuenow="0"
@@ -104,51 +159,51 @@ export class StreamingPlayer {
 
             <div class="controls-bar" data-row data-nav-section>
               <div class="controls-group">
-                <button type="button" class="ctrl-btn" id="btn-prev" data-focusable title="Предыдущее видео">
+                <button type="button" class="ctrl-btn" id="btn-prev" data-focusable title="${this._t("playerPrevTitle")}">
                   <span class="ctrl-icon">⏮</span>
-                  <span class="ctrl-label">Пред.</span>
+                  <span class="ctrl-label" id="prev-label">${this._t("playerPrev")}</span>
                 </button>
-                <button type="button" class="ctrl-btn" id="btn-rewind" data-focusable title="На 5 секунд назад">
+                <button type="button" class="ctrl-btn" id="btn-rewind" data-focusable title="${this._t("playerRewindTitle")}">
                   <span class="ctrl-icon">↺</span>
-                  <span class="ctrl-label">-5с</span>
+                  <span class="ctrl-label" id="rewind-label">${this._t("playerRewind")}</span>
                 </button>
-                <button type="button" class="ctrl-btn play-main" id="btn-play-pause" data-focusable title="Воспроизвести / Пауза">
+                <button type="button" class="ctrl-btn play-main" id="btn-play-pause" data-focusable title="${this._t("playerPlayPauseTitle")}">
                   <span class="ctrl-icon" id="play-pause-icon">⏸</span>
                 </button>
-                <button type="button" class="ctrl-btn" id="btn-forward" data-focusable title="На 15 секунд вперёд">
+                <button type="button" class="ctrl-btn" id="btn-forward" data-focusable title="${this._t("playerForwardTitle")}">
                   <span class="ctrl-icon">↻</span>
-                  <span class="ctrl-label">+15с</span>
+                  <span class="ctrl-label" id="forward-label">${this._t("playerForward")}</span>
                 </button>
-                <button type="button" class="ctrl-btn" id="btn-next" data-focusable title="Следующее видео">
+                <button type="button" class="ctrl-btn" id="btn-next" data-focusable title="${this._t("playerNextTitle")}">
                   <span class="ctrl-icon">⏭</span>
-                  <span class="ctrl-label">След.</span>
+                  <span class="ctrl-label" id="next-label">${this._t("playerNext")}</span>
                 </button>
               </div>
 
               <div class="controls-group">
-                <button type="button" class="ctrl-btn" id="btn-mute" data-focusable title="Звук">
+                <button type="button" class="ctrl-btn" id="btn-mute" data-focusable title="${this._t("playerMuteTitle")}">
                   <span class="ctrl-icon" id="mute-icon">🔊</span>
-                  <span class="ctrl-label" id="mute-label">Звук</span>
+                  <span class="ctrl-label" id="mute-label">${this._t("playerSound")}</span>
                 </button>
-                <button type="button" class="ctrl-btn" id="btn-subtitles" data-focusable title="Субтитры">
+                <button type="button" class="ctrl-btn" id="btn-subtitles" data-focusable title="${this._t("playerSubtitlesTitle")}">
                   <span class="ctrl-icon">CC</span>
-                  <span class="ctrl-label" id="cc-label">Выкл</span>
+                  <span class="ctrl-label" id="cc-label">${this._t("playerCcOff")}</span>
                 </button>
-                <button type="button" class="ctrl-btn" id="btn-speed" data-focusable title="Скорость воспроизведения">
+                <button type="button" class="ctrl-btn" id="btn-speed" data-focusable title="${this._t("playerSpeedTitle")}">
                   <span class="ctrl-icon" id="speed-icon">1×</span>
-                  <span class="ctrl-label">Скорость</span>
+                  <span class="ctrl-label" id="speed-label">${this._t("playerSpeed")}</span>
                 </button>
-                <button type="button" class="ctrl-btn" id="btn-quality" data-focusable title="Качество видео">
+                <button type="button" class="ctrl-btn" id="btn-quality" data-focusable title="${this._t("playerQualityTitle")}">
                   <span class="ctrl-icon">HD</span>
-                  <span class="ctrl-label" id="quality-label">Авто</span>
+                  <span class="ctrl-label" id="quality-label">${this._t("qualityAuto")}</span>
                 </button>
-                <button type="button" class="ctrl-btn" id="btn-video-lang" data-focusable title="Язык видео">
+                <button type="button" class="ctrl-btn" id="btn-video-lang" data-focusable title="${this._t("playerLangTitle")}">
                   <span class="ctrl-icon">🌐</span>
-                  <span class="ctrl-label">Язык</span>
+                  <span class="ctrl-label" id="video-lang-label">${this._t("playerLang")}</span>
                 </button>
-                <button type="button" class="ctrl-btn" id="btn-playlist" data-focusable title="Очередь воспроизведения">
+                <button type="button" class="ctrl-btn" id="btn-playlist" data-focusable title="${this._t("playerQueueTitle")}">
                   <span class="ctrl-icon">☰</span>
-                  <span class="ctrl-label" id="playlist-label">Список</span>
+                  <span class="ctrl-label" id="playlist-label">${this._t("playerQueue")}</span>
                 </button>
               </div>
             </div>
@@ -157,7 +212,7 @@ export class StreamingPlayer {
 
         <aside id="player-drawer" class="player-drawer" hidden>
           <div class="drawer-header">
-            <h3 id="drawer-title">Настройки</h3>
+            <h3 id="drawer-title">${this._t("playerSettings")}</h3>
             <button type="button" class="drawer-close-btn" id="drawer-close-btn" data-focusable>✕</button>
           </div>
           <div id="drawer-content" class="drawer-content" data-scroll-container></div>
@@ -258,11 +313,11 @@ export class StreamingPlayer {
 
   _bindVideoEvents() {
     this.video.addEventListener("loadstart", () => {
-      this._setSpinner(true, "Загрузка видеопотока…");
+      this._setSpinner(true, this._t("playerLoadingStream"));
     });
 
     this.video.addEventListener("waiting", () => {
-      this._setSpinner(true, "Буферизация…");
+      this._setSpinner(true, this._t("playerBuffering"));
     });
 
     this.video.addEventListener("canplay", () => {
@@ -292,7 +347,7 @@ export class StreamingPlayer {
 
     this.video.addEventListener("ended", () => {
       if (this.currentIndex < this.playlist.length - 1) {
-        this.showToast("Следующее видео…");
+        this.showToast(this._t("toastNextVideo"));
         this.playNext();
       } else {
         this.showHud({ keepOpen: true });
@@ -303,7 +358,7 @@ export class StreamingPlayer {
     this.video.addEventListener("error", () => {
       if (!this.isOpen) return;
       this._setSpinner(false);
-      this.errorMsg.textContent = "Ошибка воспроизведения потока. Проверьте подключение к сети или смените качество.";
+      this.errorMsg.textContent = this._t("playerErrorPlayback");
       this.errorBox.hidden = false;
       this.showHud({ keepOpen: true });
       this.nav.focus(this.root.querySelector("#player-retry-btn"));
@@ -316,6 +371,7 @@ export class StreamingPlayer {
     this.currentLangCode = langCode || this.getAppLangCode();
     this.contextTitle = contextTitle;
     this.isOpen = true;
+    this.applyLocale();
 
     this.root.hidden = false;
     this.closeDrawer({ restoreFocus: false });
@@ -356,7 +412,7 @@ export class StreamingPlayer {
 
     let item = this.playlist[index];
     this.errorBox.hidden = true;
-    this._setSpinner(true, "Подготовка стрима…");
+    this._setSpinner(true, this._t("playerPreparing"));
     this._updateNavButtons();
 
     try {
@@ -383,7 +439,7 @@ export class StreamingPlayer {
       this.streams = getVideoStreams(item);
 
       if (!this.streams.length) {
-        throw new Error("Для этого видео нет доступных потоков на выбранном языке");
+        throw new Error(this._t("playerNoStreams"));
       }
 
       this.activeStream = pickStreamByQuality(this.streams, this.preferredQuality);
@@ -393,7 +449,7 @@ export class StreamingPlayer {
     } catch (err) {
       if (reqId !== this.loadRequestId) return;
       this._setSpinner(false);
-      this.errorMsg.textContent = err.message || "Не удалось загрузить видео";
+      this.errorMsg.textContent = err.message || this._t("playerLoadFailed");
       this.errorBox.hidden = false;
       this.showHud({ keepOpen: true });
       this.nav.focus(this.root.querySelector("#player-retry-btn"));
@@ -433,7 +489,11 @@ export class StreamingPlayer {
 
     this.btnSubtitles.disabled = !vttUrl;
     this.btnSubtitles.classList.toggle("is-active", Boolean(vttUrl && this.subtitlesEnabled));
-    this.ccLabel.textContent = !vttUrl ? "Нет" : this.subtitlesEnabled ? "Вкл" : "Выкл";
+    this.ccLabel.textContent = !vttUrl
+      ? this._t("playerCcNone")
+      : this.subtitlesEnabled
+        ? this._t("playerCcOn")
+        : this._t("playerCcOff");
     this.hudCcBadge.hidden = !(vttUrl && this.subtitlesEnabled);
 
     if (!vttUrl || !this.subtitlesEnabled) return;
@@ -458,7 +518,7 @@ export class StreamingPlayer {
       }
     } catch (err) {
       console.warn("Subtitles failed to load:", err);
-      this.showToast("Субтитры недоступны");
+      this.showToast(this._t("toastSubtitlesUnavailable"));
     }
   }
 
@@ -485,7 +545,10 @@ export class StreamingPlayer {
     const metaParts = [this.contextTitle, pos].filter(Boolean);
     this.hudMeta.textContent = metaParts.join("  ·  ");
     this.hudLangBadge.textContent = this._getLanguageLabel(this.currentLangCode);
-    this.playlistLabel.textContent = this.playlist.length > 1 ? `Список (${this.playlist.length})` : "Список";
+    this.playlistLabel.textContent =
+      this.playlist.length > 1
+        ? this._t("playerQueueCount", { count: this.playlist.length })
+        : this._t("playerQueue");
     this._updateQualityUI();
     this._updateNavButtons();
   }
@@ -493,7 +556,8 @@ export class StreamingPlayer {
   _updateQualityUI() {
     const label = (this.activeStream && this.activeStream.label) || "HD";
     this.hudQualityBadge.textContent = label;
-    this.qualityLabel.textContent = this.preferredQuality === "auto" ? `Авто · ${label}` : label;
+    this.qualityLabel.textContent =
+      this.preferredQuality === "auto" ? `${this._t("qualityAuto")} · ${label}` : label;
   }
 
   _updateNavButtons() {
@@ -510,7 +574,7 @@ export class StreamingPlayer {
   _updateMuteUI() {
     const muted = this.video.muted || this.video.volume === 0;
     this.muteIcon.textContent = muted ? "🔇" : "🔊";
-    this.muteLabel.textContent = muted ? "Без зв." : "Звук";
+    this.muteLabel.textContent = muted ? this._t("playerMuted") : this._t("playerSound");
   }
 
   _updateProgressUI() {
@@ -574,10 +638,10 @@ export class StreamingPlayer {
   togglePlayPause() {
     if (this.video.paused) {
       this.video.play().catch(() => {});
-      this.showToast("▶ Воспроизведение");
+      this.showToast(this._t("toastPlaying"));
     } else {
       this.video.pause();
-      this.showToast("⏸ Пауза");
+      this.showToast(this._t("toastPaused"));
     }
     this.showHud();
   }
@@ -587,13 +651,17 @@ export class StreamingPlayer {
     const next = Math.max(0, Math.min(this.video.duration, (this.video.currentTime || 0) + deltaSeconds));
     this.video.currentTime = next;
     this._updateProgressUI();
-    this.showToast(deltaSeconds > 0 ? `+${deltaSeconds} сек` : `${deltaSeconds} сек`);
+    this.showToast(
+      deltaSeconds > 0
+        ? this._t("toastSeekForward", { sec: deltaSeconds })
+        : this._t("toastSeekBack", { sec: deltaSeconds })
+    );
     this.showHud();
   }
 
   toggleMute() {
     this.video.muted = !this.video.muted;
-    this.showToast(this.video.muted ? "🔇 Звук выключен" : "🔊 Звук включён");
+    this.showToast(this.video.muted ? this._t("toastMuted") : this._t("toastUnmuted"));
     this.showHud();
   }
 
@@ -601,7 +669,7 @@ export class StreamingPlayer {
     this.subtitlesEnabled = !this.subtitlesEnabled;
     localStorage.setItem(SUBTITLES_STORAGE_KEY, this.subtitlesEnabled ? "1" : "0");
     await this._syncSubtitles();
-    this.showToast(this.subtitlesEnabled ? "Субтитры включены" : "Субтитры выключены");
+    this.showToast(this.subtitlesEnabled ? this._t("toastCcOn") : this._t("toastCcOff"));
     this.showHud();
   }
 
@@ -614,7 +682,7 @@ export class StreamingPlayer {
   playPrevious() {
     if (this.video.currentTime > 5) {
       this.video.currentTime = 0;
-      this.showToast("С начала");
+      this.showToast(this._t("toastRestarted"));
       return;
     }
     if (this.currentIndex > 0) {
@@ -641,14 +709,18 @@ export class StreamingPlayer {
     this.showHud({ keepOpen: true });
 
     if (type === "quality") {
-      this.drawerTitle.textContent = "Качество видео";
+      this.drawerTitle.textContent = this._t("playerQualityDrawer");
       const topLabel = (this.streams[0] && this.streams[0].label) || "HD";
       const options = [
-        { value: "auto", title: "Автоматически", sub: `Максимум (${topLabel})` },
+        {
+          value: "auto",
+          title: this._t("playerQualityAutomatic"),
+          sub: this._t("playerQualityMax", { label: topLabel }),
+        },
         ...this.streams.map((s) => ({
           value: s.label,
           title: s.label,
-          sub: `${s.frameWidth || ""}×${s.frameHeight || ""}${s.bitRate ? ` · ${Math.round(s.bitRate)} кбит/с` : ""}`,
+          sub: `${s.frameWidth || ""}×${s.frameHeight || ""}${s.bitRate ? ` · ${Math.round(s.bitRate)} ${this._t("playerKbps")}` : ""}`,
         })),
       ];
 
@@ -674,7 +746,7 @@ export class StreamingPlayer {
             const shouldPlay = !this.video.paused;
             this.activeStream = nextStream;
             this._startStream(nextStream, { resumeTime, shouldPlay });
-            this.showToast(`Качество: ${nextStream.label}`);
+            this.showToast(this._t("toastQuality", { label: nextStream.label }));
           } else {
             this._updateQualityUI();
           }
@@ -683,7 +755,7 @@ export class StreamingPlayer {
         this.drawerContent.appendChild(btn);
       });
     } else if (type === "speed") {
-      this.drawerTitle.textContent = "Скорость воспроизведения";
+      this.drawerTitle.textContent = this._t("playerSpeedDrawer");
       SPEEDS.forEach((spd) => {
         const btn = document.createElement("button");
         btn.type = "button";
@@ -692,20 +764,20 @@ export class StreamingPlayer {
         const isCurrent = this.playbackRate === spd;
         if (isCurrent) btn.classList.add("is-selected");
         btn.innerHTML = `
-          <span class="drawer-item-main">${spd === 1 ? "1× · Обычная" : `${spd}×`}</span>
+          <span class="drawer-item-main">${spd === 1 ? this._t("playerSpeedNormal") : `${spd}×`}</span>
           ${isCurrent ? '<span class="drawer-check">✓</span>' : ""}
         `;
         btn.addEventListener("click", () => {
           this.playbackRate = spd;
           this.video.playbackRate = spd;
           this.speedIcon.textContent = `${spd}×`;
-          this.showToast(`Скорость: ${spd}×`);
+          this.showToast(this._t("toastSpeed", { speed: spd }));
           this.closeDrawer();
         });
         this.drawerContent.appendChild(btn);
       });
     } else if (type === "language") {
-      this.drawerTitle.textContent = "Язык этого видео";
+      this.drawerTitle.textContent = this._t("playerLangDrawer");
       const allLangs = this.getLanguages() || [];
       const availCodes = new Set(
         (this.currentMedia && this.currentMedia.availableLanguages) || [this.currentLangCode]
@@ -731,7 +803,7 @@ export class StreamingPlayer {
             const resumeTime = this.video.currentTime || 0;
             const shouldPlay = !this.video.paused;
             this.closeDrawer();
-            this.showToast(`Язык: ${lang.vernacular || lang.name}`);
+            this.showToast(this._t("toastLanguage", { lang: lang.vernacular || lang.name }));
             await this._loadPlaylistIndex(this.currentIndex, {
               langCode: lang.code,
               resumeTime,
@@ -744,7 +816,7 @@ export class StreamingPlayer {
         this.drawerContent.appendChild(btn);
       });
     } else if (type === "playlist") {
-      this.drawerTitle.textContent = `Очередь (${this.playlist.length})`;
+      this.drawerTitle.textContent = this._t("playerQueueCount", { count: this.playlist.length });
       this.playlist.forEach((item, idx) => {
         const btn = document.createElement("button");
         btn.type = "button";
@@ -757,7 +829,7 @@ export class StreamingPlayer {
         btn.innerHTML = `
           <span class="pl-thumb">${thumb ? `<img src="${thumb}" alt="" loading="lazy">` : ""}</span>
           <span class="pl-info">
-            <span class="drawer-item-main">${item.title || "Видео"}</span>
+            <span class="drawer-item-main">${item.title || this._t("videoFallback")}</span>
             <span class="drawer-item-sub">${dur}</span>
           </span>
           ${isCurrent ? '<span class="drawer-check">▶</span>' : ""}

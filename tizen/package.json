@@ -1,6 +1,6 @@
 {
   "name": "jw-video-smart-tv",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "private": true,
   "type": "module",
   "description": "Minimalist Streaming Video Library (JW Video) for Samsung Smart TV (Tizen) + 51-inch TV Emulator & Store Release Runner",

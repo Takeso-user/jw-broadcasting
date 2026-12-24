@@ -9,7 +9,7 @@
 - **Application Name (единое для всех языков):** `JW Video`
 - **Package ID (`config.xml`):** `videotek01`
 - **Application ID (`config.xml`):** `videotek01.JWVideo`
-- **Version:** `1.0.0`
+- **Version:** `1.0.1`
 - **Category:** `Video` (подкатегория: `Education` / `Lifestyle`)
 - **Age Rating:** `All` (`0+` / `Everyone`)
 - **Price:** `Free` (бесплатно, без встроенных покупок и рекламы)

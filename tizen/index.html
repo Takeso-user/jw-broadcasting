@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="ru">
+<html lang="en">
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
@@ -11,7 +11,7 @@
     <div class="tv-shell">
       <header id="topbar" class="topbar" data-row data-nav-section>
         <div class="topbar-left">
-          <button type="button" id="nav-back-btn" class="top-icon-btn" data-focusable hidden aria-label="Назад">
+          <button type="button" id="nav-back-btn" class="top-icon-btn" data-focusable hidden aria-label="Back">
             <span>←</span>
           </button>
           <div class="brand" aria-label="JW Video">
@@ -22,21 +22,21 @@
             </span>
             <span class="brand-name">JW Video</span>
           </div>
-          <nav class="top-nav" aria-label="Разделы">
-            <button type="button" id="nav-home-btn" class="nav-tab is-active" data-focusable>Главная</button>
-            <button type="button" id="nav-latest-btn" class="nav-tab" data-focusable>Новые видео</button>
-            <button type="button" id="nav-categories-btn" class="nav-tab" data-focusable>Категории</button>
+          <nav id="top-nav" class="top-nav" aria-label="Sections">
+            <button type="button" id="nav-home-btn" class="nav-tab is-active" data-focusable>Home</button>
+            <button type="button" id="nav-latest-btn" class="nav-tab" data-focusable>Latest Videos</button>
+            <button type="button" id="nav-categories-btn" class="nav-tab" data-focusable>Categories</button>
           </nav>
         </div>
 
         <div class="topbar-right">
-          <button type="button" id="nav-quality-btn" class="top-chip-btn" data-focusable aria-label="Качество видео">
+          <button type="button" id="nav-quality-btn" class="top-chip-btn" data-focusable aria-label="Video quality">
             <span class="chip-icon">HD</span>
-            <span class="btn-text">Авто</span>
+            <span class="btn-text">Auto</span>
           </button>
-          <button type="button" id="nav-lang-btn" class="top-chip-btn" data-focusable aria-label="Выбрать язык">
+          <button type="button" id="nav-lang-btn" class="top-chip-btn" data-focusable aria-label="Select language">
             <span class="chip-icon">🌐</span>
-            <span class="btn-text">Русский</span>
+            <span class="btn-text">English</span>
           </button>
         </div>
       </header>
@@ -45,21 +45,21 @@
 
       <div id="offline-banner" class="offline-banner" role="alert" hidden>
         <span class="offline-dot" aria-hidden="true"></span>
-        <span>Нет подключения к интернету. Проверьте настройки сети телевизора.</span>
+        <span id="offline-banner-text">No internet connection. Please check your TV network settings.</span>
       </div>
 
       <div id="modal-overlay" class="modal-overlay" hidden>
         <div id="modal-box" class="modal-box" role="dialog" aria-modal="true" aria-labelledby="modal-title">
           <div class="modal-header">
-            <h2 id="modal-title" class="modal-title">Выбор</h2>
-            <button type="button" id="modal-close-btn" class="drawer-close-btn" data-focusable aria-label="Закрыть">✕</button>
+            <h2 id="modal-title" class="modal-title">Select</h2>
+            <button type="button" id="modal-close-btn" class="drawer-close-btn" data-focusable aria-label="Close">✕</button>
           </div>
           <div id="modal-search-wrap" class="modal-search-wrap" hidden>
             <input
               type="text"
               id="modal-search-input"
               class="modal-search-input"
-              placeholder="Поиск языка (например: Русский, English, Українська)…"
+              placeholder="Search language (e.g. English, Español, Русский)…"
               autocomplete="off"
               data-focusable
             />
@@ -68,7 +68,7 @@
         </div>
       </div>
 
-      <section id="player-root" class="player-root" hidden aria-label="Видеоплеер"></section>
+      <section id="player-root" class="player-root" hidden aria-label="Video player"></section>
     </div>
 
     <script type="module" src="js/app.js"></script>
