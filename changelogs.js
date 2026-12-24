@@ -6,6 +6,21 @@
 window.JW_VIDEO_CHANGELOGS = {
   chromecast: [
     {
+      version: "1.2.0",
+      build: 5,
+      date: "2026-12-24",
+      ru: [
+        "Добавлена поддержка Google Cast (Chromecast) на смартфонах и планшетах Android: трансляция видео и субтитров WebVTT на ТВ прямо из плеера и верхней панели.",
+        "Исправлена навигация пультом (D-Pad) во всех списках на Android TV — в очереди видео (включая длинные плейлисты), выборе языка, качества и скорости.",
+        "Добавлены автоматические UI-тесты навигации для всех списков приложения."
+      ],
+      en: [
+        "Added Google Cast (Chromecast) support on Android phones and tablets: cast videos and WebVTT subtitles to TV directly from the player and top bar.",
+        "Fixed D-Pad remote navigation across all Android TV lists — video queue (including long playlists), language picker, quality, and speed drawers.",
+        "Added automated Compose UI navigation tests covering every list in the app."
+      ]
+    },
+    {
       version: "1.1.0",
       build: 4,
       date: "2026-12-19",
